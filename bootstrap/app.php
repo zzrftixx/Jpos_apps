@@ -19,6 +19,11 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->redirectGuestsTo('/login');
 
+        $middleware->validateCsrfTokens(except: [
+            'jpos-sync-on-exit',
+            'jpos-auto-backup',
+        ]);
+
         // Kotak input angka menampilkan pemisah ribuan sambil diketik, jadi nilai yang
         // terkirim berformat ("1.500.000"). Harus dinormalkan SEBELUM validasi.
         $middleware->web(prepend: [
@@ -28,6 +33,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             \App\Http\Middleware\SecurityHeaders::class,
             \App\Http\Middleware\CompressResponse::class,
+            \App\Http\Middleware\CheckLicense::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

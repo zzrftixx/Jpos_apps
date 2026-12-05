@@ -22,6 +22,7 @@ class SettingController extends Controller
     public function profilToko()
     {
         $profile = Setting::get('store_profile', []);
+        $profile['store_id'] = \App\Support\LicenseManager::getStoreId();
         return view('pengaturan.profil-toko', compact('profile'));
     }
 
@@ -29,6 +30,7 @@ class SettingController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'store_id' => ['nullable', 'string', 'max:50'],
             'address' => ['nullable', 'string'],
             'phone' => ['nullable', 'string', 'max:50'],
             'email' => ['nullable', 'email', 'max:255'],
@@ -46,6 +48,8 @@ class SettingController extends Controller
         } else {
             $data['logo'] = $profile['logo'] ?? null;
         }
+
+        $data['store_id'] = !empty($data['store_id']) ? strtoupper(trim($data['store_id'])) : \App\Support\LicenseManager::getStoreId();
 
         Setting::set('store_profile', $data);
 
@@ -299,11 +303,146 @@ class SettingController extends Controller
 
         $totalKb = array_sum(array_column($backups, 'ukuran_kb'));
 
+        $cloudSettings = Setting::get('google_drive_backup', []);
+        $hasCredentials = \App\Support\GoogleDriveService::hasCredentials();
+        $isCloudConfigured = \App\Support\GoogleDriveService::isCloudConfigured();
+        $webhookUrl = \App\Support\GoogleDriveService::getWebhookUrl();
+        $creds = \App\Support\GoogleDriveService::getCredentials();
+        $storeId = \App\Support\LicenseManager::getStoreId();
+        $storeName = Setting::get('store_profile')['name'] ?? 'Toko JPOS';
+        $schedule = \App\Support\GoogleDriveService::getScheduleSettings();
+        $parentFolderId = \App\Support\GoogleDriveService::getParentFolderId();
+        $parentFolderUrl = \App\Support\GoogleDriveService::getParentFolderUrl();
+
         return view('pengaturan.backup-restore', [
             'backups' => $backups,
             'totalKb' => $totalKb,
             'batasSimpan' => SqliteBackup::KEEP,
+            'cloudSettings' => $cloudSettings,
+            'hasCredentials' => $hasCredentials,
+            'isCloudConfigured' => $isCloudConfigured,
+            'webhookUrl' => $webhookUrl,
+            'serviceAccountEmail' => $creds['client_email'] ?? null,
+            'storeId' => $storeId,
+            'storeName' => $storeName,
+            'schedule' => $schedule,
+            'parentFolderId' => $parentFolderId,
+            'parentFolderUrl' => $parentFolderUrl,
         ]);
+    }
+
+    /**
+     * Uji / Picu Upload Manual ke Google Drive Pusat JPOS.
+     */
+    public function uploadCloudBackup(Request $request)
+    {
+        $slot = $request->input('slot', 'manual');
+        $result = \App\Support\GoogleDriveService::uploadBackup($slot);
+
+        if ($result['success']) {
+            return back()->with('success', $result['message']);
+        }
+
+        return back()->with('error', $result['message']);
+    }
+
+    /**
+     * Simpan jadwal jam & link upload Google Drive (tanpa perlu file JSON).
+     */
+    public function updateJadwalBackup(Request $request)
+    {
+        $data = $request->validate([
+            'schedule_time_1' => ['required', 'date_format:H:i'],
+            'schedule_time_2' => ['nullable', 'date_format:H:i'],
+            'webhook_url' => ['nullable', 'url', 'max:500'],
+            'parent_folder_id' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $autoEnabled = $request->boolean('auto_enabled');
+        $settings = Setting::get('google_drive_backup', []);
+        if (!is_array($settings)) {
+            $settings = [];
+        }
+
+        $newTime1 = \App\Support\GoogleDriveService::normalizeTime($data['schedule_time_1']) ?: '12:00';
+        $newTime2 = \App\Support\GoogleDriveService::normalizeTime($data['schedule_time_2'] ?? '');
+
+        if (($settings['schedule_time_1'] ?? '12:00') !== $newTime1) {
+            unset($settings['last_upload_siang'], $settings['last_upload_siang_time'], $settings['last_attempt_siang']);
+        }
+        if (($settings['schedule_time_2'] ?? '21:00') !== $newTime2) {
+            unset($settings['last_upload_malam'], $settings['last_upload_malam_time'], $settings['last_attempt_malam']);
+        }
+
+        $settings['auto_enabled'] = $autoEnabled;
+        $settings['schedule_time_1'] = $newTime1;
+        $settings['schedule_time_2'] = $newTime2;
+
+        if ($request->has('webhook_url')) {
+            $settings['webhook_url'] = trim((string) ($data['webhook_url'] ?? ''));
+        }
+
+        if ($request->has('parent_folder_id')) {
+            $extracted = \App\Support\GoogleDriveService::extractFolderId($data['parent_folder_id']);
+            $settings['parent_folder_id'] = $extracted !== ''
+                ? $extracted
+                : \App\Support\GoogleDriveService::DEFAULT_PARENT_FOLDER_ID;
+        }
+
+        Setting::set('google_drive_backup', $settings);
+
+        $checkMarker = storage_path('framework/jpos-autobackup-check');
+        if (is_file($checkMarker)) {
+            @unlink($checkMarker);
+        }
+
+        $infoJam = $newTime2 !== '' ? "{$newTime1} dan {$newTime2}" : $newTime1;
+        $pesan = $autoEnabled
+            ? "Pengaturan backup otomatis disimpan (jadwal pukul {$infoJam})."
+            : 'Pengaturan backup disimpan (jadwal otomatis nonaktif).';
+
+        return back()->with('success', $pesan);
+    }
+
+    /**
+     * Simpan Kredensial / ID Folder Google Drive Pusat JPOS.
+     */
+    public function simpanCredentialsGoogleDrive(Request $request)
+    {
+        $data = $request->validate([
+            'parent_folder_id' => ['nullable', 'string', 'max:500'],
+            'credentials_file' => ['nullable', 'file'],
+        ]);
+
+        $settings = Setting::get('google_drive_backup', []);
+        if (!is_array($settings)) {
+            $settings = [];
+        }
+
+        if ($request->has('parent_folder_id')) {
+            $extracted = \App\Support\GoogleDriveService::extractFolderId($data['parent_folder_id']);
+            $settings['parent_folder_id'] = $extracted !== ''
+                ? $extracted
+                : \App\Support\GoogleDriveService::DEFAULT_PARENT_FOLDER_ID;
+        }
+
+        if ($request->hasFile('credentials_file')) {
+            $file = $request->file('credentials_file');
+            $jsonContent = file_get_contents($file->getRealPath());
+            $parsed = json_decode($jsonContent, true);
+
+            if (!is_array($parsed) || empty($parsed['private_key']) || empty($parsed['client_email'])) {
+                return back()->with('error', 'File JSON kredensial tidak sah! Pastikan file adalah Service Account Key resmi dari Google Cloud.');
+            }
+
+            // Simpan ke storage/app/jpos-service-account.json
+            $targetPath = storage_path('app/jpos-service-account.json');
+            file_put_contents($targetPath, $jsonContent);
+        }
+
+        Setting::set('google_drive_backup', $settings);
+
+        return back()->with('success', 'Konfigurasi Google Drive berhasil disimpan.');
     }
 
     /**
@@ -716,6 +855,26 @@ class SettingController extends Controller
         Setting::set(\App\Http\Middleware\VerifyTabletSyncToken::SETTING_KEY, $newToken);
 
         return back()->with('success', 'Secret Sync Token tablet berhasil dibuat ulang. Jangan lupa perbarui token di aplikasi kasir tablet Anda.');
+    }
+
+    public function fitur()
+    {
+        $fitur = Setting::fiturAktif();
+        $daftarFitur = Setting::DAFTAR_FITUR;
+
+        return view('pengaturan.fitur', compact('fitur', 'daftarFitur'));
+    }
+
+    public function updateFitur(Request $request)
+    {
+        $data = [];
+        foreach (Setting::DAFTAR_FITUR as $key => $info) {
+            $data[$key] = $request->boolean($key);
+        }
+
+        Setting::set('fitur_aktif', $data);
+
+        return back()->with('success', 'Pengaturan fitur aplikasi berhasil disimpan. Menu dan akses fitur telah disesuaikan.');
     }
 
     public function tentang()

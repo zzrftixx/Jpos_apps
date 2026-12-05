@@ -22,8 +22,13 @@ use App\Http\Controllers\SesiAplikasiController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UnitController;
+use App\Http\Controllers\AktivasiController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
+
+// Aktivasi Lisensi Perangkat (Hardware ID) JPOS
+Route::get('/aktivasi', [AktivasiController::class, 'index'])->name('aktivasi.index');
+Route::post('/aktivasi', [AktivasiController::class, 'submit'])->name('aktivasi.submit');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -124,6 +129,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/waiting-list/{sale}/pay', [KasirController::class, 'payWaiting'])->name('waiting-list.pay');
         Route::post('/waiting-list/{sale}/cancel', [KasirController::class, 'cancelWaiting'])->name('waiting-list.cancel');
         Route::delete('/waiting-list/{sale}', [KasirController::class, 'destroy'])->name('waiting-list.destroy');
+
+        // Sinkronisasi database kasir ke Google Drive saat keluar / tutup
+        Route::post('/sync-cloud', [KasirController::class, 'syncCloudBackup'])->name('sync-cloud');
     });
 
     Route::middleware('menu:kasir')->prefix('barcode')->name('barcode.')->group(function () {
@@ -231,6 +239,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/profil-toko', [SettingController::class, 'profilToko'])->name('profil-toko');
         Route::post('/profil-toko', [SettingController::class, 'updateProfilToko'])->name('profil-toko.update');
 
+        Route::get('/fitur', [SettingController::class, 'fitur'])->name('fitur');
+        Route::post('/fitur', [SettingController::class, 'updateFitur'])->name('fitur.update');
+
         Route::get('/tampilan-kasir', [SettingController::class, 'tampilanKasir'])->name('tampilan-kasir');
         Route::post('/tampilan-kasir', [SettingController::class, 'updateTampilanKasir'])->name('tampilan-kasir.update');
 
@@ -261,6 +272,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/backup-restore/download/{filename}', [SettingController::class, 'downloadBackup'])->name('backup-restore.download');
         Route::post('/backup-restore/restore', [SettingController::class, 'restoreBackup'])->name('backup-restore.restore');
         Route::delete('/backup-restore/hapus', [SettingController::class, 'deleteBackup'])->name('backup-restore.hapus');
+        Route::post('/backup-restore/upload-cloud', [SettingController::class, 'uploadCloudBackup'])->name('backup-restore.upload-cloud');
+        Route::post('/backup-restore/simpan-jadwal', [SettingController::class, 'updateJadwalBackup'])->name('backup-restore.simpan-jadwal');
+        Route::post('/backup-restore/simpan-credentials', [SettingController::class, 'simpanCredentialsGoogleDrive'])->name('backup-restore.simpan-credentials');
 
         Route::get('/database', [SettingController::class, 'database'])->name('database');
         Route::post('/database/migrate', [SettingController::class, 'runMigrate'])->name('database.migrate');
@@ -315,4 +329,21 @@ Route::prefix('meja')->name('meja.')->group(function () {
     Route::post('/{code}/order', [RestaurantTableController::class, 'submitOrder'])->name('order.submit');
     Route::get('/{code}/pesanan/{sale}', [RestaurantTableController::class, 'orderStatus'])->name('order.status');
 });
+
+// Sinyal penutupan jendela kasir / browser untuk memicu sinkronisasi latar belakang
+Route::post('/jpos-sync-on-exit', [KasirController::class, 'syncOnExit'])
+    ->name('jpos.sync-on-exit');
+
+// Pemicu pemeriksaan jadwal auto-backup SQLite otomatis (dipanggil berkala dari background)
+Route::post('/jpos-auto-backup', [KasirController::class, 'autoBackupTick'])
+    ->name('jpos.auto-backup')
+    ->withoutMiddleware([
+        \Illuminate\Cookie\Middleware\EncryptCookies::class,
+        \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+        \Illuminate\Session\Middleware\StartSession::class,
+        \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+        \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
+    ]);
+
+
 

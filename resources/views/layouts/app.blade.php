@@ -26,173 +26,363 @@
     {{-- Sidebar --}}
     <aside :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
            class="fixed z-40 inset-y-0 left-0 w-64 bg-white border-r border-slate-200 text-slate-700 shadow-xl lg:shadow-none transform transition-transform flex flex-col {{ request()->routeIs('kasir.index') ? '' : 'lg:translate-x-0 lg:static' }}">
+        {{-- Header Toko & Brand --}}
         <div class="flex items-center justify-between px-4 h-16 border-b border-slate-200/80 bg-slate-50/50 shrink-0">
             <div class="flex items-center gap-2.5 min-w-0">
                 @if(!empty($storeProfile['logo']))
                     <img src="{{ url('media/'.$storeProfile['logo']) }}" alt="{{ $storeProfile['name'] ?? 'Logo' }}" class="w-10 h-10 rounded-xl object-cover border border-slate-200/80 shadow-2xs shrink-0">
                 @else
-                    <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center font-bold text-base shadow-xs shrink-0">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center font-bold text-base shadow-xs shrink-0">
                         {{ strtoupper(substr($storeProfile['name'] ?? 'J', 0, 1)) }}
                     </div>
                 @endif
                 <div class="min-w-0">
                     <div class="font-bold text-slate-900 text-sm leading-tight truncate">{{ $storeProfile['name'] ?? 'JPOS' }}</div>
-                    <div class="text-[11px] text-brand-600 font-semibold leading-tight mt-0.5">{{ !empty($storeProfile['name']) ? 'JPOS Point of Sale' : 'JaylaTech POS' }}</div>
+                    <div class="flex items-center gap-1.5 mt-0.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span class="text-[11px] text-slate-500 font-medium leading-none">Point of Sale</span>
+                    </div>
                 </div>
             </div>
             <button type="button" @click="sidebarOpen = false" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition" title="Tutup Menu">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
-        {{-- data-sidebar-nav dibaca public/vendor/jpos-sidebar.js untuk mengingat posisi
-             gulirnya antar halaman. Tanpa itu, menu melompat balik ke atas setiap kali
-             halaman berpindah - dan menu ini cukup panjang sehingga Laporan, Manajemen,
-             dan Pengaturan harus digulir ulang setiap kali. --}}
+
+        {{-- Navigasi Menu Samping --}}
         <nav data-sidebar-nav class="flex-1 overflow-y-auto py-3 px-3 space-y-1 text-sm">
 
             @php $u = auth()->user(); @endphp
 
+            {{-- 1. UTAMA (Dashboard & Hero Buka Kasir) --}}
             @if($u && $u->can_access('dashboard'))
             <a href="{{ route('dashboard') }}" class="nav-link {{ request()->routeIs('dashboard') ? 'nav-active' : '' }}">
-                <x-icon.grid /> Dashboard
+                <x-icon.grid />
+                <span>Dashboard</span>
             </a>
             @endif
 
-            @if($u && ($u->can_access('produk') || $u->can_access('kategori') || $u->can_access('satuan') || $u->can_access('supplier') || $u->can_access('pelanggan')))
-            <div class="nav-group-title flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> Master Data</div>
-            @if($u->can_access('produk'))
-            <a href="{{ route('produk.index') }}" class="nav-link {{ request()->routeIs('produk.*') ? 'nav-active' : '' }}"><x-icon.box /> Produk</a>
-            @endif
-            @if($u->can_access('kategori'))
-            <a href="{{ route('kategori.index') }}" class="nav-link {{ request()->routeIs('kategori.*') ? 'nav-active' : '' }}"><x-icon.tag /> Kategori</a>
-            @endif
-            @if($u->can_access('satuan'))
-            <a href="{{ route('satuan.index') }}" class="nav-link {{ request()->routeIs('satuan.*') ? 'nav-active' : '' }}"><x-icon.tag /> Satuan</a>
-            @endif
-            @if($u->can_access('planogram'))
-            <a href="{{ route('planogram.index') }}" class="nav-link {{ request()->routeIs('planogram.*') ? 'nav-active' : '' }}"><x-icon.grid /> Planogram</a>
-            @endif
-            @if($u->can_access('supplier'))
-            <a href="{{ route('supplier.index') }}" class="nav-link {{ request()->routeIs('supplier.*') ? 'nav-active' : '' }}"><x-icon.truck /> Supplier</a>
-            @endif
-            @if($u->can_access('pelanggan'))
-            <a href="{{ route('pelanggan.index') }}" class="nav-link {{ request()->routeIs('pelanggan.*') ? 'nav-active' : '' }}"><x-icon.users /> Pelanggan</a>
-            @endif
+            @if($u && $u->can_access('kasir'))
+            <a href="{{ route('kasir.index') }}"
+               class="hero-kasir-btn group {{ request()->routeIs('kasir.index') ? 'hero-kasir-active' : '' }}"
+               title="Buka Modul Kasir Penjualan (Shortcut: F2)">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-8 h-8 rounded-lg bg-white/20 backdrop-blur-xs flex items-center justify-center shrink-0 shadow-2xs group-hover:bg-white/30 transition">
+                        <svg class="w-4.5 h-4.5 text-white shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="18" height="11" rx="2" />
+                            <path d="M7 7h10M7 10h5" />
+                            <path d="M12 14v3" />
+                            <path d="M4 17h16v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-3z" />
+                            <circle cx="12" cy="19" r="0.75" fill="currentColor" />
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="font-bold text-[13px] text-white leading-tight">Buka Kasir</div>
+                        <div class="text-[10px] text-blue-100 font-medium leading-tight">Transaksi Baru</div>
+                    </div>
+                </div>
+                <span class="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-white/20 text-white tracking-wider shrink-0 ml-1">F2</span>
+            </a>
             @endif
 
+            {{-- 2. TRANSAKSI (Aktivitas Penjualan Harian) --}}
             @if($u && ($u->can_access('kasir') || $u->can_access('shift') || $u->can_access('retur') || $u->can_access('pembelian') || $u->can_access('kas')))
-            <div class="nav-group-title flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Transaksi</div>
-            @if($u->can_access('kasir'))
-            <a href="{{ route('kasir.index') }}" class="nav-link {{ request()->routeIs('kasir.index') ? 'nav-active' : '' }}"><x-icon.cart /> Modul Kasir</a>
-            @if(\App\Models\Setting::shiftKasirEnabled())
-            <a href="{{ route('shift.index') }}" class="nav-link {{ request()->routeIs('shift.*') ? 'nav-active' : '' }}">
-                <svg width="18" height="18" style="width: 18px; height: 18px; min-width: 18px; flex-shrink: 0;" class="w-4.5 h-4.5 shrink-0 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                Shift Kasir
-                @php $hasOpenShift = isset($activeShift) ? ($activeShift !== null) : \App\Models\CashierShift::where('status', 'open')->where('user_id', $u->id)->exists(); @endphp
-                @if($hasOpenShift)
-                    <span class="ml-auto w-2 h-2 rounded-full bg-emerald-500" title="Shift Aktif Terbuka"></span>
-                @endif
-            </a>
-            @else
-            <button type="button" @click="showPromoShiftModal = true" class="nav-link w-full text-left flex items-center justify-between group cursor-pointer">
-                <span class="flex items-center gap-2">
-                    <svg width="18" height="18" style="width: 18px; height: 18px; min-width: 18px; flex-shrink: 0;" class="w-4.5 h-4.5 shrink-0 text-slate-400 group-hover:text-amber-500 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div class="nav-group-title flex items-center justify-between">
+                <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Transaksi</span>
+            </div>
+
+            @if(\App\Models\Setting::isFeatureEnabled('shift_kasir'))
+                @if(\App\Models\Setting::shiftKasirEnabled())
+                <a href="{{ route('shift.index') }}" class="nav-link {{ request()->routeIs('shift.*') ? 'nav-active' : '' }}">
+                    <svg width="18" height="18" class="w-4.5 h-4.5 shrink-0 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                     <span>Shift Kasir</span>
-                </span>
-                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                    <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                    PRO
-                </span>
-            </button>
+                    @php $hasOpenShift = isset($activeShift) ? ($activeShift !== null) : \App\Models\CashierShift::where('status', 'open')->where('user_id', $u->id)->exists(); @endphp
+                    @if($hasOpenShift)
+                        <span class="ml-auto flex items-center gap-1 text-[10px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                            <span>Aktif</span>
+                        </span>
+                    @endif
+                </a>
+                @else
+                <button type="button" @click="showPromoShiftModal = true" class="nav-link w-full text-left flex items-center justify-between group cursor-pointer">
+                    <span class="flex items-center gap-2">
+                        <svg width="18" height="18" class="w-4.5 h-4.5 shrink-0 text-slate-400 group-hover:text-amber-500 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <span>Shift Kasir</span>
+                    </span>
+                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                        <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                        PRO
+                    </span>
+                </button>
+                @endif
             @endif
+
+            @if(\App\Models\Setting::isFeatureEnabled('waiting_list'))
             <a href="{{ route('kasir.waiting-list') }}" class="nav-link {{ request()->routeIs('kasir.waiting-list*') ? 'nav-active' : '' }}">
-                <x-icon.receipt /> Pesanan / Waiting List
+                <x-icon.receipt />
+                <span>Waiting List &amp; DP</span>
                 @php $waitingCount = isset($waitingCount) ? $waitingCount : (isset($jumlahPesanan) ? $jumlahPesanan : \App\Models\Sale::pesanan()->count()); @endphp
                 @if($waitingCount > 0)
-                    <span class="ml-auto bg-amber-500 text-white text-[10px] font-bold rounded-full px-2 py-0.5 leading-none">{{ $waitingCount }}</span>
+                    <span class="ml-auto bg-amber-500 text-white text-[10px] font-bold rounded-full px-2 py-0.5 leading-none shadow-2xs">{{ $waitingCount }}</span>
                 @endif
             </a>
-            <a href="{{ route('barcode.index') }}" class="nav-link {{ request()->routeIs('barcode.*') ? 'nav-active' : '' }}"><x-icon.barcode /> Cetak Barcode</a>
-            <a href="{{ route('meja.index') }}" class="nav-link {{ request()->routeIs('meja.*') ? 'nav-active' : '' }}"><x-icon.store /> Barcode Meja (F&amp;B)</a>
-            <a href="{{ route('promo.index') }}" class="nav-link {{ request()->routeIs('promo.*') ? 'nav-active' : '' }}"><x-icon.percent /> Promo Produk</a>
             @endif
-            @if($u->can_access('retur'))
-            <a href="{{ route('retur.index') }}" class="nav-link {{ request()->routeIs('retur.*') ? 'nav-active' : '' }}"><x-icon.return /> Retur</a>
+
+            @if($u->can_access('retur') && \App\Models\Setting::isFeatureEnabled('retur'))
+            <a href="{{ route('retur.index') }}" class="nav-link {{ request()->routeIs('retur.*') ? 'nav-active' : '' }}">
+                <x-icon.return />
+                <span>Retur Penjualan</span>
+            </a>
             @endif
-            @if($u->can_access('pembelian'))
+
+            @if($u->can_access('pembelian') && \App\Models\Setting::isFeatureEnabled('pembelian'))
             <a href="{{ route('pembelian.index') }}" class="nav-link {{ request()->routeIs('pembelian.*') ? 'nav-active' : '' }}">
-                <x-icon.truck /> Pembelian &amp; Restock
+                <x-icon.truck />
+                <span>Pembelian &amp; Restock</span>
                 @php $hutangCount = \App\Models\Purchase::where('sisa_hutang', '>', 0)->count(); @endphp
                 @if($hutangCount > 0)
-                    <span class="ml-auto bg-orange-500 text-white text-[10px] font-bold rounded-full px-2 py-0.5 leading-none">{{ $hutangCount }}</span>
+                    <span class="ml-auto bg-orange-500 text-white text-[10px] font-bold rounded-full px-2 py-0.5 leading-none shadow-2xs">{{ $hutangCount }}</span>
                 @endif
             </a>
             @endif
-            @if($u->can_access('kas'))
-            <a href="{{ route('kas.index') }}" class="nav-link {{ request()->routeIs('kas.*') ? 'nav-active' : '' }}"><x-icon.cash /> Kas Masuk/Keluar</a>
+
+            @if($u->can_access('kas') && \App\Models\Setting::isFeatureEnabled('kas'))
+            <a href="{{ route('kas.index') }}" class="nav-link {{ request()->routeIs('kas.*') ? 'nav-active' : '' }}">
+                <x-icon.cash />
+                <span>Kas Masuk / Keluar</span>
+            </a>
             @endif
             @endif
 
+            {{-- 3. KATALOG & MASTER DATA --}}
+            @php
+                $hasMasterAccess = $u && ($u->can_access('produk') || $u->can_access('kategori') || $u->can_access('satuan') || $u->can_access('supplier') || ($u->can_access('pelanggan') && \App\Models\Setting::isFeatureEnabled('pelanggan')) || ($u->can_access('planogram') && \App\Models\Setting::isFeatureEnabled('planogram')) || ($u->can_access('kasir') && (\App\Models\Setting::isFeatureEnabled('cetak_barcode') || \App\Models\Setting::isFeatureEnabled('promo') || \App\Models\Setting::isFeatureEnabled('fnb_meja'))));
+            @endphp
+
+            @if($hasMasterAccess)
+            <div class="nav-group-title flex items-center justify-between">
+                <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> Katalog &amp; Master</span>
+            </div>
+
+            @if($u->can_access('produk'))
+            <a href="{{ route('produk.index') }}" class="nav-link {{ request()->routeIs('produk.*') ? 'nav-active' : '' }}">
+                <x-icon.box />
+                <span>Produk</span>
+            </a>
+            @endif
+
+            @if($u->can_access('kategori'))
+            <a href="{{ route('kategori.index') }}" class="nav-link {{ request()->routeIs('kategori.*') ? 'nav-active' : '' }}">
+                <x-icon.tag />
+                <span>Kategori</span>
+            </a>
+            @endif
+
+            @if($u->can_access('satuan'))
+            <a href="{{ route('satuan.index') }}" class="nav-link {{ request()->routeIs('satuan.*') ? 'nav-active' : '' }}">
+                <x-icon.tag />
+                <span>Satuan</span>
+            </a>
+            @endif
+
+            @if($u->can_access('kasir') && \App\Models\Setting::isFeatureEnabled('promo'))
+            <a href="{{ route('promo.index') }}" class="nav-link {{ request()->routeIs('promo.*') ? 'nav-active' : '' }}">
+                <x-icon.percent />
+                <span>Promo &amp; Diskon</span>
+            </a>
+            @endif
+
+            @if($u->can_access('kasir') && \App\Models\Setting::isFeatureEnabled('cetak_barcode'))
+            <a href="{{ route('barcode.index') }}" class="nav-link {{ request()->routeIs('barcode.*') ? 'nav-active' : '' }}">
+                <x-icon.barcode />
+                <span>Cetak Barcode Label</span>
+            </a>
+            @endif
+
+            @if($u->can_access('planogram') && \App\Models\Setting::isFeatureEnabled('planogram'))
+            <a href="{{ route('planogram.index') }}" class="nav-link {{ request()->routeIs('planogram.*') ? 'nav-active' : '' }}">
+                <x-icon.grid />
+                <span>Planogram (Rak Toko)</span>
+            </a>
+            @endif
+
+            @if($u->can_access('pelanggan') && \App\Models\Setting::isFeatureEnabled('pelanggan'))
+            <a href="{{ route('pelanggan.index') }}" class="nav-link {{ request()->routeIs('pelanggan.*') ? 'nav-active' : '' }}">
+                <x-icon.users />
+                <span>Pelanggan</span>
+            </a>
+            @endif
+
+            @if($u->can_access('supplier'))
+            <a href="{{ route('supplier.index') }}" class="nav-link {{ request()->routeIs('supplier.*') ? 'nav-active' : '' }}">
+                <x-icon.truck />
+                <span>Supplier</span>
+            </a>
+            @endif
+
+            @if($u->can_access('kasir') && \App\Models\Setting::isFeatureEnabled('fnb_meja'))
+            <a href="{{ route('meja.index') }}" class="nav-link {{ request()->routeIs('meja.*') ? 'nav-active' : '' }}">
+                <x-icon.store />
+                <span>Barcode Meja (F&amp;B)</span>
+            </a>
+            @endif
+            @endif
+
+            {{-- 4. LAPORAN & ANALISIS --}}
             @if($u && $u->can_access('laporan'))
-            <a href="{{ route('laporan.penjualan') }}" class="nav-link {{ request()->routeIs('laporan.*') ? 'nav-active' : '' }}"><x-icon.chart /> Laporan</a>
+            <div class="nav-group-title flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span> Analisis</div>
+            <a href="{{ route('laporan.penjualan') }}" class="nav-link {{ request()->routeIs('laporan.*') ? 'nav-active' : '' }}">
+                <x-icon.chart />
+                <span>Laporan</span>
+            </a>
             @endif
 
+            {{-- 5. MANAJEMEN --}}
             @if($u && ($u->can_access('user') || $u->can_access('role')))
             <div class="nav-group-title flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-purple-500"></span> Manajemen</div>
             @if($u->can_access('user'))
-            <a href="{{ route('user.index') }}" class="nav-link {{ request()->routeIs('user.*') ? 'nav-active' : '' }}"><x-icon.user /> User</a>
+            <a href="{{ route('user.index') }}" class="nav-link {{ request()->routeIs('user.*') ? 'nav-active' : '' }}">
+                <x-icon.user />
+                <span>User Kasir</span>
+            </a>
             @endif
             @if($u->can_access('role'))
-            <a href="{{ route('role.index') }}" class="nav-link {{ request()->routeIs('role.*') ? 'nav-active' : '' }}"><x-icon.shield /> Role Akses</a>
+            <a href="{{ route('role.index') }}" class="nav-link {{ request()->routeIs('role.*') ? 'nav-active' : '' }}">
+                <x-icon.shield />
+                <span>Hak Akses Role</span>
+            </a>
             @endif
             @endif
 
+            {{-- 6. PENGATURAN (ACCORDION COLLAPSIBLE & SUPER RINGKAS) --}}
             @if($u && $u->can_access('pengaturan'))
-            <div class="nav-group-title flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Pengaturan</div>
-            <a href="{{ route('pengaturan.profil-toko') }}" class="nav-link {{ request()->routeIs('pengaturan.profil-toko') ? 'nav-active' : '' }}"><x-icon.store /> Profil Toko</a>
-            <a href="{{ route('pengaturan.tampilan-kasir') }}" class="nav-link {{ request()->routeIs('pengaturan.tampilan-kasir') ? 'nav-active' : '' }}"><x-icon.cart /> Tampilan Kasir</a>
-            @if(\App\Models\Setting::shiftKasirEnabled())
-            <a href="{{ route('pengaturan.shift-kasir') }}" class="nav-link {{ request()->routeIs('pengaturan.shift-kasir') ? 'nav-active' : '' }}">
-                <svg width="18" height="18" style="width: 18px; height: 18px; min-width: 18px; flex-shrink: 0;" class="w-4.5 h-4.5 shrink-0 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                Shift Kasir
-            </a>
-            @else
-            <button type="button" @click="showPromoShiftModal = true" class="nav-link w-full text-left flex items-center justify-between group cursor-pointer">
-                <span class="flex items-center gap-2">
-                    <svg width="18" height="18" style="width: 18px; height: 18px; min-width: 18px; flex-shrink: 0;" class="w-4.5 h-4.5 shrink-0 text-slate-400 group-hover:text-amber-500 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <span>Shift Kasir</span>
-                </span>
-                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                    <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                    PRO
-                </span>
-            </button>
-            @endif
-            <a href="{{ route('pengaturan.jaringan') }}" class="nav-link {{ request()->routeIs('pengaturan.jaringan') ? 'nav-active' : '' }}"><x-icon.store /> Akses Jaringan (LAN)</a>
-            <a href="{{ route('pengaturan.mode-produk') }}" class="nav-link {{ request()->routeIs('pengaturan.mode-produk') ? 'nav-active' : '' }}"><x-icon.box /> Mode Produk</a>
-            <a href="{{ route('pengaturan.printer-struk') }}" class="nav-link {{ request()->routeIs('pengaturan.printer-struk') ? 'nav-active' : '' }}"><x-icon.printer /> Printer Struk</a>
-            <a href="{{ route('pengaturan.printer-barcode') }}" class="nav-link {{ request()->routeIs('pengaturan.printer-barcode') ? 'nav-active' : '' }}"><x-icon.printer /> Printer Barcode</a>
-            <a href="{{ route('pengaturan.template-barcode') }}" class="nav-link {{ request()->routeIs('pengaturan.template-barcode') ? 'nav-active' : '' }}"><x-icon.barcode /> Template Barcode</a>
-            <a href="{{ route('meja.index') }}" class="nav-link {{ request()->routeIs('meja.*') ? 'nav-active' : '' }}"><x-icon.store /> Barcode Meja (F&amp;B)</a>
-            <a href="{{ route('pengaturan.template-struk') }}" class="nav-link {{ request()->routeIs('pengaturan.template-struk') ? 'nav-active' : '' }}"><x-icon.receipt /> Template Struk</a>
-            <a href="{{ route('pengaturan.pajak') }}" class="nav-link {{ request()->routeIs('pengaturan.pajak') ? 'nav-active' : '' }}"><x-icon.percent /> Pajak</a>
-            <a href="{{ route('pengaturan.poin-loyalitas') }}" class="nav-link {{ request()->routeIs('pengaturan.poin-loyalitas') ? 'nav-active' : '' }}"><x-icon.star /> Poin &amp; Loyalitas</a>
-            <a href="{{ route('pengaturan.backup-restore') }}" class="nav-link {{ request()->routeIs('pengaturan.backup-restore') ? 'nav-active' : '' }}"><x-icon.database /> Backup &amp; Restore</a>
-            <a href="{{ route('pengaturan.database') }}" class="nav-link {{ request()->routeIs('pengaturan.database') ? 'nav-active' : '' }}"><x-icon.database /> Database</a>
-            <a href="{{ route('pengaturan.tentang') }}" class="nav-link {{ request()->routeIs('pengaturan.tentang') ? 'nav-active' : '' }}"><x-icon.store /> Tentang Aplikasi</a>
+            @php
+                $isPengaturanActive = request()->routeIs('pengaturan.*');
+            @endphp
+            <div x-data="{
+                open: {{ $isPengaturanActive ? 'true' : '(sessionStorage.getItem(\'jpos_nav_pengaturan\') === \'true\')' }},
+                toggle() {
+                    this.open = !this.open;
+                    sessionStorage.setItem('jpos_nav_pengaturan', this.open ? 'true' : 'false');
+                }
+            }" class="pt-1.5">
+                {{-- Accordion Header Button --}}
+                <button type="button"
+                        @click="toggle()"
+                        class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition select-none cursor-pointer group"
+                        :class="open || {{ $isPengaturanActive ? 'true' : 'false' }} ? 'bg-amber-50/80 text-amber-900 border border-amber-200/80' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'">
+                    <span class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                        <span class="uppercase tracking-wider">Pengaturan</span>
+                    </span>
+                    <div class="flex items-center gap-1">
+                        <span class="text-[10px] font-semibold text-slate-400 group-hover:text-slate-600" x-text="open ? 'Tutup' : 'Lihat'"></span>
+                        <svg class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200"
+                             :class="{ 'rotate-180 text-amber-600': open }"
+                             fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7" />
+                        </svg>
+                    </div>
+                </button>
+
+                {{-- Collapsible Sub-menu Container --}}
+                <div x-show="open"
+                     x-cloak
+                     x-transition:enter="transition ease-out duration-150"
+                     x-transition:enter-start="opacity-0 -translate-y-1"
+                     x-transition:enter-end="opacity-100 translate-y-0"
+                     class="mt-1.5 ml-2.5 pl-2.5 border-l-2 border-amber-200/60 space-y-0.5">
+
+                    {{-- Kelompok 1: Toko & Fitur --}}
+                    <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 pt-1.5 pb-0.5">Toko &amp; Fitur</div>
+                    <a href="{{ route('pengaturan.profil-toko') }}" class="nav-sublink {{ request()->routeIs('pengaturan.profil-toko') ? 'nav-sublink-active' : '' }}">
+                        <x-icon.store /> <span>Profil Toko</span>
+                    </a>
+                    <a href="{{ route('pengaturan.fitur') }}" class="nav-sublink {{ request()->routeIs('pengaturan.fitur*') ? 'nav-sublink-active' : '' }}">
+                        <svg class="w-4 h-4 shrink-0 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+                        <span class="font-bold text-blue-700">Fitur Aplikasi</span>
+                    </a>
+                    <a href="{{ route('pengaturan.tampilan-kasir') }}" class="nav-sublink {{ request()->routeIs('pengaturan.tampilan-kasir') ? 'nav-sublink-active' : '' }}">
+                        <x-icon.cart /> <span>Tampilan Kasir</span>
+                    </a>
+                    <a href="{{ route('pengaturan.mode-produk') }}" class="nav-sublink {{ request()->routeIs('pengaturan.mode-produk') ? 'nav-sublink-active' : '' }}">
+                        <x-icon.box /> <span>Mode Produk</span>
+                    </a>
+                    <a href="{{ route('pengaturan.jaringan') }}" class="nav-sublink {{ request()->routeIs('pengaturan.jaringan') ? 'nav-sublink-active' : '' }}">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0" /></svg>
+                        <span>Akses Jaringan (LAN)</span>
+                    </a>
+                    @if(\App\Models\Setting::isFeatureEnabled('shift_kasir'))
+                        @if(\App\Models\Setting::shiftKasirEnabled())
+                        <a href="{{ route('pengaturan.shift-kasir') }}" class="nav-sublink {{ request()->routeIs('pengaturan.shift-kasir') ? 'nav-sublink-active' : '' }}">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                            <span>Aturan Shift Kasir</span>
+                        </a>
+                        @endif
+                    @endif
+
+                    {{-- Kelompok 2: Printer & Struk --}}
+                    <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 pt-2 pb-0.5">Printer &amp; Struk</div>
+                    <a href="{{ route('pengaturan.printer-struk') }}" class="nav-sublink {{ request()->routeIs('pengaturan.printer-struk') ? 'nav-sublink-active' : '' }}">
+                        <x-icon.printer /> <span>Printer Struk</span>
+                    </a>
+                    <a href="{{ route('pengaturan.template-struk') }}" class="nav-sublink {{ request()->routeIs('pengaturan.template-struk') ? 'nav-sublink-active' : '' }}">
+                        <x-icon.receipt /> <span>Template Struk</span>
+                    </a>
+                    @if(\App\Models\Setting::isFeatureEnabled('cetak_barcode'))
+                    <a href="{{ route('pengaturan.printer-barcode') }}" class="nav-sublink {{ request()->routeIs('pengaturan.printer-barcode') ? 'nav-sublink-active' : '' }}">
+                        <x-icon.printer /> <span>Printer Barcode</span>
+                    </a>
+                    <a href="{{ route('pengaturan.template-barcode') }}" class="nav-sublink {{ request()->routeIs('pengaturan.template-barcode') ? 'nav-sublink-active' : '' }}">
+                        <x-icon.barcode /> <span>Template Barcode</span>
+                    </a>
+                    @endif
+
+                    {{-- Kelompok 3: Sistem & Keuangan --}}
+                    <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 pt-2 pb-0.5">Sistem &amp; Keuangan</div>
+                    @if(\App\Models\Setting::isFeatureEnabled('pajak'))
+                    <a href="{{ route('pengaturan.pajak') }}" class="nav-sublink {{ request()->routeIs('pengaturan.pajak') ? 'nav-sublink-active' : '' }}">
+                        <x-icon.percent /> <span>Pajak (PPN)</span>
+                    </a>
+                    @endif
+                    @if(\App\Models\Setting::isFeatureEnabled('poin_loyalitas'))
+                    <a href="{{ route('pengaturan.poin-loyalitas') }}" class="nav-sublink {{ request()->routeIs('pengaturan.poin-loyalitas') ? 'nav-sublink-active' : '' }}">
+                        <x-icon.star /> <span>Poin &amp; Loyalitas</span>
+                    </a>
+                    @endif
+                    <a href="{{ route('pengaturan.backup-restore') }}" class="nav-sublink {{ request()->routeIs('pengaturan.backup-restore') ? 'nav-sublink-active' : '' }}">
+                        <x-icon.database /> <span>Backup &amp; Cloud</span>
+                    </a>
+                    <a href="{{ route('pengaturan.database') }}" class="nav-sublink {{ request()->routeIs('pengaturan.database') ? 'nav-sublink-active' : '' }}">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/></svg>
+                        <span>Database</span>
+                    </a>
+                    <a href="{{ route('pengaturan.tentang') }}" class="nav-sublink {{ request()->routeIs('pengaturan.tentang') ? 'nav-sublink-active' : '' }}">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        <span>Tentang Aplikasi</span>
+                    </a>
+                </div>
+            </div>
             @endif
         </nav>
-        <div class="p-3.5 border-t border-slate-200/80 bg-slate-50/70 text-xs text-slate-500 shrink-0">
-            <div class="font-medium text-slate-700 truncate">&copy; {{ date('Y') }} {{ $storeProfile['name'] ?? 'JPOS by JaylaTech' }}</div>
-            <div class="text-[10px] text-slate-400 mt-0.5">Sistem Kasir Modern &middot; JaylaTech</div>
+
+        {{-- Footer Sidebar --}}
+        <div class="p-3 border-t border-slate-200/80 bg-slate-50/70 text-xs text-slate-500 shrink-0">
+            <div class="flex items-center justify-between mb-1 pb-1 border-b border-slate-200/60">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">ID Toko</span>
+                <span class="font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                    {{ \App\Support\LicenseManager::getStoreId() }}
+                </span>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-600">
+                <span class="font-semibold truncate max-w-[140px]">{{ $storeProfile['name'] ?? 'JPOS by JaylaTech' }}</span>
+                <span class="text-[10px] font-mono text-slate-400">v{{ config('jpos.version') }}</span>
+            </div>
         </div>
     </aside>
     {{-- Dimuat DI SINI dan TANPA defer, tepat setelah menunya ada di DOM: skrip ini
@@ -364,13 +554,136 @@
      .h-5 { height: 20px !important; }
      .w-6 { width: 24px !important; }
      .h-6 { height: 24px !important; }
-     .nav-link { display:flex; align-items:center; gap:10px; padding:8px 12px; border-radius:12px; color:#475569; font-weight:600; font-size:13px; transition:all .15s ease; }
-    .nav-link:hover { background:#f0f7ff; color:#1c6ff0; }
-    .nav-link svg { width:18px; height:18px; flex-shrink:0; color:#64748b; transition:transform .15s ease, color .15s ease; }
-    .nav-link:hover svg { color:#1c6ff0; transform:scale(1.08); }
-    .nav-active { background:#eef7ff !important; color:#1c6ff0 !important; font-weight:700; border:1px solid #bce0ff; box-shadow:0 1px 4px rgba(28,111,240,.12); }
-    .nav-active svg { color:#1c6ff0 !important; transform:scale(1.08); }
-    .nav-group-title { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#64748b; padding:14px 12px 4px; }
+    /* Hero Kasir Button */
+    .hero-kasir-btn {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 10px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #1c6ff0 0%, #2563eb 100%);
+        color: #ffffff !important;
+        box-shadow: 0 2px 6px rgba(28, 111, 240, 0.25);
+        transition: all .15s ease;
+        margin: 3px 0 6px;
+    }
+    .hero-kasir-btn:hover {
+        background: linear-gradient(135deg, #1857c4 0%, #1d4ed8 100%);
+        box-shadow: 0 4px 10px rgba(28, 111, 240, 0.35);
+        transform: translateY(-1px);
+        color: #ffffff !important;
+    }
+    .hero-kasir-btn svg {
+        width: 18px !important;
+        height: 18px !important;
+        flex-shrink: 0;
+        transition: transform .15s ease;
+    }
+    .hero-kasir-btn:hover svg {
+        transform: scale(1.08);
+    }
+    .hero-kasir-active {
+        box-shadow: 0 0 0 2px #93c5fd, 0 4px 12px rgba(28, 111, 240, 0.35);
+    }
+
+    /* Modern Nav Link */
+    .nav-link {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 7px 11px;
+        border-radius: 10px;
+        color: #475569;
+        font-weight: 600;
+        font-size: 13px;
+        transition: all .15s ease;
+    }
+    .nav-link:hover {
+        background: #f1f5f9;
+        color: #1e293b;
+    }
+    .nav-link svg {
+        width: 17px;
+        height: 17px;
+        flex-shrink: 0;
+        color: #64748b;
+        transition: transform .15s ease, color .15s ease;
+    }
+    .nav-link:hover svg {
+        color: #1c6ff0;
+        transform: scale(1.08);
+    }
+    .nav-active {
+        background: #eff6ff !important;
+        color: #1d4ed8 !important;
+        font-weight: 700;
+        border: 1px solid #bfdbfe;
+        box-shadow: 0 1px 3px rgba(29, 78, 216, 0.08);
+    }
+    .nav-active svg {
+        color: #1d4ed8 !important;
+        transform: scale(1.08);
+    }
+
+    /* Sublink inside Pengaturan Accordion */
+    .nav-sublink {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 9px;
+        border-radius: 8px;
+        color: #64748b;
+        font-size: 12px;
+        font-weight: 500;
+        transition: all .12s ease;
+    }
+    .nav-sublink:hover {
+        background: #f8fafc;
+        color: #0f172a;
+    }
+    .nav-sublink svg {
+        width: 15px;
+        height: 15px;
+        color: #94a3b8;
+        flex-shrink: 0;
+        transition: color .12s ease;
+    }
+    .nav-sublink:hover svg {
+        color: #1c6ff0;
+    }
+    .nav-sublink-active {
+        background: #eff6ff !important;
+        color: #1d4ed8 !important;
+        font-weight: 700;
+    }
+    .nav-sublink-active svg {
+        color: #1d4ed8 !important;
+    }
+
+    /* Group Title */
+    .nav-group-title {
+        font-size: 10.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .06em;
+        color: #64748b;
+        padding: 10px 10px 3px;
+    }
+
+    /* Custom Slim Scrollbar for Sidebar */
+    [data-sidebar-nav]::-webkit-scrollbar {
+        width: 5px;
+    }
+    [data-sidebar-nav]::-webkit-scrollbar-track {
+        background: transparent;
+    }
+    [data-sidebar-nav]::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 999px;
+    }
+    [data-sidebar-nav]::-webkit-scrollbar-thumb:hover {
+        background: #94a3b8;
+    }
     .btn { display:inline-flex; align-items:center; gap:6px; padding:8px 14px; border-radius:8px; font-size:14px; font-weight:500; }
     .btn-sm { padding:5px 10px; font-size:12px; border-radius:6px; gap:4px; }
     .btn-primary { background:#1c6ff0; color:#fff; }
@@ -490,6 +803,9 @@
 @auth
     {{-- Notifikasi Real-time Pesanan Masuk via Barcode Meja --}}
     @include('transaksi.kasir.partials.notifikasi-pesanan-meja')
+
+    {{-- Modal Konfirmasi Keluar & Sinkronisasi Cloud Google Drive --}}
+    @include('transaksi.kasir.partials.modal-keluar-sync')
 @endauth
 
 @stack('scripts')

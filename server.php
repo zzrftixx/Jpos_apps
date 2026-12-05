@@ -89,7 +89,7 @@ if (! $bolehDilayani) {
             $maxAge = $isPlaceholder ? 3600 : 604800;
 
             header('Content-Type: ' . $mime);
-            header('Cache-Control: public, max-age=' . $maxAge);
+            header('Cache-Control: public, max-age=' . $maxAge . ', immutable');
             header('ETag: ' . $etag);
             header('Vary: Accept-Encoding');
 

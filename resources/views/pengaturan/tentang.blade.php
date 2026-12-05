@@ -31,21 +31,82 @@
     </div>
 
     {{-- Info grid --}}
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
-        <div class="rounded-xl p-5 text-center bg-gradient-to-br from-slate-800 to-slate-900 shadow-lg flex flex-col items-center gap-2">
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-5">
+        <div class="rounded-xl p-4 text-center bg-gradient-to-br from-slate-800 to-slate-900 shadow-lg flex flex-col items-center gap-2">
             <iconify-icon icon="mdi:application-brackets-outline" class="text-3xl text-blue-300"></iconify-icon>
             <div class="text-[10px] uppercase tracking-wider text-blue-300/70">Aplikasi</div>
             <div class="text-white font-semibold text-sm">{{ $app['nama'] }}</div>
         </div>
-        <div class="rounded-xl p-5 text-center bg-gradient-to-br from-slate-800 to-slate-900 shadow-lg flex flex-col items-center gap-2">
+        <div class="rounded-xl p-4 text-center bg-gradient-to-br from-slate-800 to-slate-900 shadow-lg flex flex-col items-center gap-2">
             <iconify-icon icon="mdi:tag-outline" class="text-3xl text-blue-300"></iconify-icon>
             <div class="text-[10px] uppercase tracking-wider text-blue-300/70">Versi</div>
             <div class="text-white font-semibold text-sm">{{ $app['versi'] }}</div>
         </div>
-        <div class="rounded-xl p-5 text-center bg-gradient-to-br from-slate-800 to-slate-900 shadow-lg flex flex-col items-center gap-2">
+        <div class="rounded-xl p-4 text-center bg-gradient-to-br from-slate-800 to-slate-900 shadow-lg flex flex-col items-center gap-2">
+            <iconify-icon icon="mdi:identifier" class="text-3xl text-blue-300"></iconify-icon>
+            <div class="text-[10px] uppercase tracking-wider text-blue-300/70">ID Toko</div>
+            <div class="text-white font-bold text-sm font-mono text-cyan-300">{{ \App\Support\LicenseManager::getStoreId() }}</div>
+        </div>
+        <div class="rounded-xl p-4 text-center bg-gradient-to-br from-slate-800 to-slate-900 shadow-lg flex flex-col items-center gap-2">
             <iconify-icon icon="mdi:certificate-outline" class="text-3xl text-blue-300"></iconify-icon>
             <div class="text-[10px] uppercase tracking-wider text-blue-300/70">Produk oleh</div>
             <div class="text-white font-semibold text-sm">{{ $app['produk_oleh'] }}</div>
+        </div>
+    </div>
+
+    {{-- Lisensi & Identitas Perangkat (Hardware Lock) --}}
+    <div class="rounded-2xl p-5 mb-5 bg-white border border-slate-200/90 shadow-sm" x-data="{ copiedHwid: false }">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="flex items-start sm:items-center gap-3.5">
+                <div class="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center text-2xl shrink-0 shadow-2xs">
+                    🛡️
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h4 class="font-bold text-sm sm:text-base text-slate-800">Lisensi Perangkat Resmi &amp; Cloud Sync</h4>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                            Teraktivasi &amp; Terkunci Hardware
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                        Aplikasi JPOS ini terlindungi lisensi kriptografi permanen berbasis Hardware ID unik komputer kasir ini.
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap shrink-0">
+                {{-- Box Hardware ID & Tombol Salin --}}
+                <div class="flex items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-xl p-2 sm:px-3 sm:py-2">
+                    <div class="px-2">
+                        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Hardware ID:</div>
+                        <div class="font-mono font-extrabold text-sm sm:text-base text-blue-700 tracking-wider">
+                            {{ \App\Support\LicenseManager::getHardwareId() }}
+                        </div>
+                    </div>
+                    <button type="button"
+                            @click="navigator.clipboard.writeText('{{ \App\Support\LicenseManager::getHardwareId() }}'); copiedHwid = true; setTimeout(() => copiedHwid = false, 2500)"
+                            class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer shrink-0"
+                            title="Salin Hardware ID">
+                        <span x-show="!copiedHwid" class="flex items-center gap-1.5">
+                            <iconify-icon icon="mdi:content-copy" class="text-sm"></iconify-icon>
+                            <span>Salin</span>
+                        </span>
+                        <span x-show="copiedHwid" x-cloak class="flex items-center gap-1.5 text-emerald-200">
+                            <span>✓</span>
+                            <span>Tersalin!</span>
+                        </span>
+                    </button>
+                </div>
+
+                {{-- Tombol Buka Halaman Aktivasi --}}
+                <a href="{{ route('aktivasi.index') }}"
+                   class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 hover:text-blue-700 font-bold text-xs border border-slate-300 hover:border-blue-300 shadow-2xs transition flex items-center gap-1.5"
+                   title="Buka Halaman Form Input Kunci Aktivasi">
+                    <span>🔑</span>
+                    <span>Input Kunci Baru</span>
+                </a>
+            </div>
         </div>
     </div>
 

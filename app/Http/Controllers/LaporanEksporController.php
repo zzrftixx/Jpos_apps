@@ -1050,7 +1050,21 @@ class LaporanEksporController extends Controller
 
         $pesanan = Sale::with(['customer', 'payments'])
             ->where('order_status', 'waiting')
-            ->when($q !== '', fn ($query) => $query->where('invoice_no', 'like', "%{$q}%"))
+            ->when($q !== '', function ($query) use ($q) {
+                $query->where(function ($sub) use ($q) {
+                    $sub->where('invoice_no', 'like', "%{$q}%")
+                        ->orWhere('table_no', 'like', "%{$q}%")
+                        ->orWhere('note', 'like', "%{$q}%")
+                        ->orWhereHas('customer', function ($cq) use ($q) {
+                            $cq->where('name', 'like', "%{$q}%")
+                               ->orWhere('phone', 'like', "%{$q}%");
+                        });
+
+                    if (in_array(strtolower($q), ['umum', 'pelanggan umum', 'tamu'], true)) {
+                        $sub->orWhereNull('customer_id');
+                    }
+                });
+            })
             ->when($metode, fn ($query) => $query->whereHas('payments', fn ($p) => $p->where('method', $metode)))
             ->orderBy('due_date')
             ->orderBy('created_at')

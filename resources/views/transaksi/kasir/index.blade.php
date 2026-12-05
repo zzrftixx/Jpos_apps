@@ -684,6 +684,7 @@ div[x-ref="daftarKeranjang"] .cart-item + .cart-item {
             </a>
 
             {{-- Tombol Waiting List --}}
+            @if(\App\Models\Setting::isFeatureEnabled('waiting_list'))
             <a href="{{ route('kasir.waiting-list') }}"
                class="h-9 px-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-200 text-amber-800 font-semibold text-xs transition inline-flex items-center gap-1.5 shrink-0"
                title="Lihat Pesanan / Waiting List & DP">
@@ -699,6 +700,7 @@ div[x-ref="daftarKeranjang"] .cart-item + .cart-item {
                     <span x-show="false" class="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold leading-none">{{ $jumlahPesanan }}</span>
                 @endif
             </a>
+            @endif
 
             {{-- Tombol Fullscreen Browser (F11) --}}
             <button type="button" @click="toggleFullscreen()"
@@ -707,6 +709,16 @@ div[x-ref="daftarKeranjang"] .cart-item + .cart-item {
                 <svg x-show="!isFullscreen" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
                 <svg x-show="isFullscreen" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 9L4 4m0 0v4m0-4h4m6 5l5-5m0 0v4m0-4h-4m-6 6l-5 5m0 0v-4m0 4h4m6-5l5 5m0 0v-4m0 4h-4"/></svg>
                 <span class="hidden xl:inline font-semibold" x-text="isFullscreen ? 'Normal' : 'Layar Penuh'"></span>
+            </button>
+
+            {{-- Tombol Tutup Kasir & Sync Cloud --}}
+            <button type="button" @click="window.bukaModalSyncExit()"
+                    class="h-9 px-2.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-xs transition inline-flex items-center gap-1.5 shrink-0"
+                    title="Tutup / Keluar dari Kasir (Sinkronisasi Cloud)">
+                <svg class="w-4 h-4 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                </svg>
+                <span class="whitespace-nowrap hidden sm:inline">Tutup Kasir</span>
             </button>
         </div>
     </div>
@@ -835,8 +847,17 @@ div[x-ref="daftarKeranjang"] .cart-item + .cart-item {
                     <button @click="onProductClick(p)" :disabled="p.type !== 'jasa' && p.stock <= 0"
                         class="card kasir-product-card p-3 text-left hover:shadow-lg hover:border-brand-300 hover:-translate-y-0.5 transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:shadow-none disabled:hover:translate-y-0 flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white group">
                         <div>
-                            <div class="aspect-square rounded-xl overflow-hidden bg-slate-100 mb-2.5 relative">
-                                <img :src="p.image_url" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                            <div class="aspect-square rounded-xl overflow-hidden bg-slate-100 mb-2.5 relative flex items-center justify-center">
+                                <template x-if="p.image">
+                                    <img :src="p.image_url" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                </template>
+                                <template x-if="!p.image">
+                                    <div class="w-full h-full flex flex-col items-center justify-center bg-slate-50 text-slate-300 group-hover:text-slate-400 transition-colors">
+                                        <svg class="w-10 h-10 stroke-current opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
+                                        </svg>
+                                    </div>
+                                </template>
                                 {{-- Badge Kategori & Terlaris di pojok kiri atas foto --}}
                                 <div class="absolute top-1.5 left-1.5 max-w-[70%] flex flex-col items-start gap-1 pointer-events-none">
                                     <template x-if="topProductIds.includes(p.id)">
@@ -1732,7 +1753,7 @@ function kasirApp() {
         poinSettings: @json($poinSettingsData),
         usePointsVoucher: false,
         voucherDiscountApplied: 0,
-        displayLimit: 60,
+        displayLimit: 24,
         barcodeIndex: null,
         categoryCounts: {},
         topProductSet: null,
@@ -2022,13 +2043,13 @@ function kasirApp() {
             });
 
             this.$watch('categoryId', () => {
-                this.displayLimit = 60;
+                this.displayLimit = 24;
             });
 
             // Auto-pindai saat teks pencarian cocok persis dengan barcode terdaftar (untuk scanner fisik tanpa akhiran Enter)
             this.$watch('search', (val) => {
                 clearTimeout(this._searchBarcodeTimer);
-                this.displayLimit = 60;
+                this.displayLimit = 24;
                 const teks = (val || '').trim();
                 if (!teks || teks.length < 3) return;
 
@@ -2289,7 +2310,7 @@ function kasirApp() {
         },
 
         loadMoreProducts() {
-            this.displayLimit += 60;
+            this.displayLimit += 24;
         },
 
         onProductClick(p) {

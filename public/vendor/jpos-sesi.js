@@ -86,12 +86,69 @@
         }
     });
 
+    // Pemeriksaan jadwal Auto Backup SQLite ke Google Drive (berjalan di background tiap 1 menit)
+    var urlAutoBackup = '/jpos-auto-backup';
+    function cekAutoBackup() {
+        try {
+            if (!isLocalClient && document.hidden) {
+                return;
+            }
+            fetch(urlAutoBackup, {
+                method: 'POST',
+                cache: 'no-store',
+                credentials: 'same-origin',
+            }).catch(function () {});
+        } catch (e) {}
+    }
+    setTimeout(cekAutoBackup, isLocalClient ? 3000 : 8000);
+    setInterval(cekAutoBackup, 60000);
+
+    var urlSyncExit = '/jpos-sync-on-exit';
+    function syncOnExit() {
+        var isKasir = (window.location && window.location.pathname && window.location.pathname.indexOf('/kasir') !== -1) ||
+                      !!document.querySelector('meta[name="jpos-is-kasir"]');
+        if (!isKasir) {
+            return;
+        }
+        try {
+            if (navigator.sendBeacon) {
+                navigator.sendBeacon(urlSyncExit);
+            } else {
+                fetch(urlSyncExit, { method: 'POST', keepalive: true }).catch(function () {});
+            }
+        } catch (e) {}
+    }
+
+    // Hindari dialog konfirmasi keluar saat klik tautan internal dalam aplikasi
+    window.jposBypassBeforeUnload = false;
+    document.addEventListener('click', function (e) {
+        var link = e.target && e.target.closest ? e.target.closest('a, button, form') : null;
+        if (link) {
+            window.jposBypassBeforeUnload = true;
+            setTimeout(function () {
+                window.jposBypassBeforeUnload = false;
+            }, 3000);
+        }
+    }, true);
+
     // pagehide menangani menutup jendela, refresh, dan berpindah halaman sekaligus, dan
     // tetap terpicu di halaman yang masuk cache maju-mundur - tidak seperti unload.
-    window.addEventListener('pagehide', pamit);
+    window.addEventListener('pagehide', function () {
+        pamit();
+        syncOnExit();
+    });
 
     // Jaring pengaman untuk browser yang tidak memicu pagehide saat proses ditutup.
-    window.addEventListener('beforeunload', pamit);
+    window.addEventListener('beforeunload', function (e) {
+        pamit();
+        var isKasir = (window.location && window.location.pathname && window.location.pathname.indexOf('/kasir') !== -1);
+        if (isKasir && !window.jposBypassBeforeUnload) {
+            syncOnExit();
+            e.preventDefault();
+            e.returnValue = 'Sinkronisasi database kasir ke Google Drive sebelum keluar?';
+            return e.returnValue;
+        }
+    });
 
     // Halaman dipulihkan dari cache maju-mundur: sinyal tutup tadi harus dibatalkan.
     window.addEventListener('pageshow', function (event) {

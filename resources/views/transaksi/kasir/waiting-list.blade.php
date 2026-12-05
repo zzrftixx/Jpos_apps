@@ -15,10 +15,28 @@
             <a href="{{ route('kasir.waiting-list', ['status' => 'cancelled']) }}"
                class="btn {{ $status === 'cancelled' ? 'btn-primary' : 'btn-outline' }}">Dibatalkan</a>
         </div>
-        <form method="GET" class="flex gap-2" data-live-search>
+        <form method="GET" class="flex items-center gap-2" data-live-search>
             <input type="hidden" name="status" value="{{ $status }}">
-            <input type="text" name="q" value="{{ request('q') }}" placeholder="Cari no. invoice..." class="form-input w-56">
-            <button class="btn btn-outline">Cari</button>
+            @if(request('metode'))
+                <input type="hidden" name="metode" value="{{ request('metode') }}">
+            @endif
+            <div class="relative flex items-center">
+                <span class="absolute left-3 text-slate-400 pointer-events-none">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                </span>
+                <input type="text" name="q" value="{{ request('q') }}"
+                       placeholder="Cari nama pelanggan / invoice..."
+                       class="form-input pl-9 pr-8 w-72 sm:w-80 shadow-2xs border-slate-300 focus:border-brand-500 focus:ring-brand-500"
+                       title="Ketik nama pelanggan, nomor telepon, atau nomor invoice">
+                @if(request('q'))
+                    <a href="{{ route('kasir.waiting-list', array_filter(['status' => $status, 'metode' => request('metode')])) }}"
+                       class="absolute right-2.5 text-slate-400 hover:text-slate-600 text-sm font-bold p-1"
+                       title="Hapus pencarian">&times;</a>
+                @endif
+            </div>
+            <button class="btn btn-outline flex items-center gap-1.5 shadow-2xs">
+                <span>Cari</span>
+            </button>
         </form>
     @if(auth()->user()->can_access('laporan'))
         @include('laporan._ekspor', ['jenis' => 'piutang', 'filter' => array_filter(['q' => request('q'), 'metode' => request('metode')])])
@@ -88,8 +106,15 @@
                         {{ $o->order_status === 'waiting' ? 'Menunggu DP' : ($o->order_status === 'completed' ? 'Lunas' : 'Dibatalkan') }}
                     </span>
                 </div>
-                <div class="text-xs text-slate-400 mb-2">
-                    {{ $o->created_at->format('d/m/Y H:i') }} &middot; {{ $o->customer->name ?? 'Pelanggan Umum' }} &middot; Kasir: {{ $o->cashier->name ?? '-' }}
+                <div class="text-xs text-slate-500 mb-2 flex items-center gap-1.5 flex-wrap">
+                    <span class="text-slate-400">{{ $o->created_at->format('d/m/Y H:i') }}</span>
+                    <span>&middot;</span>
+                    <span class="font-semibold {{ $o->customer ? 'text-blue-700 bg-blue-50 border border-blue-200/60' : 'text-slate-600 bg-slate-100' }} px-1.5 py-0.5 rounded text-[11px] inline-flex items-center gap-1">
+                        <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                        {{ $o->customer->name ?? 'Pelanggan Umum' }}
+                    </span>
+                    <span>&middot;</span>
+                    <span class="text-slate-400">Kasir: {{ $o->cashier->name ?? '-' }}</span>
                 </div>
 
                 {{-- Setiap kali uang diterima, satu lencana. Pesanan yang DP-nya tunai lalu
@@ -124,6 +149,12 @@
                     @endif
                     @if($o->due_date)
                     <div class="flex justify-between text-slate-400"><span>Jatuh Tempo</span><span>{{ $o->due_date->format('d/m/Y') }}</span></div>
+                    @endif
+                    @if($o->note)
+                    <div class="text-xs text-amber-800 bg-amber-50/80 rounded-lg p-2 mt-2 border border-amber-200/60 flex items-start gap-1.5">
+                        <span class="shrink-0 text-amber-500">📝</span>
+                        <span class="break-words leading-relaxed">{{ $o->note }}</span>
+                    </div>
                     @endif
                 </div>
             </div>
@@ -204,7 +235,17 @@
             </div>
         </div>
         @empty
-        <div class="col-span-full text-center text-slate-400 py-16">Tidak ada pesanan pada status ini.</div>
+        <div class="col-span-full text-center text-slate-400 py-16">
+            @if(request('q'))
+                <div>Tidak ada pesanan yang cocok dengan pencarian "<strong>{{ request('q') }}</strong>".</div>
+                <div class="mt-2">
+                    <a href="{{ route('kasir.waiting-list', array_filter(['status' => $status, 'metode' => request('metode')])) }}"
+                       class="text-xs text-blue-600 hover:underline">Hapus filter pencarian</a>
+                </div>
+            @else
+                Tidak ada pesanan pada status ini.
+            @endif
+        </div>
         @endforelse
     </div>
 

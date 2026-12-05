@@ -400,6 +400,8 @@ class RestaurantTableController extends Controller
      */
     public function orderMenu(Request $request, string $code)
     {
+        abort_unless(Setting::isFeatureEnabled('fnb_meja'), 404, 'Fitur pemesanan meja tidak aktif.');
+
         $table = RestaurantTable::where('code', $code)
             ->where('is_active', true)
             ->firstOrFail();
@@ -448,6 +450,8 @@ class RestaurantTableController extends Controller
      */
     public function submitOrder(Request $request, string $code)
     {
+        abort_unless(Setting::isFeatureEnabled('fnb_meja'), 404, 'Fitur pemesanan meja tidak aktif.');
+
         $table = RestaurantTable::where('code', $code)
             ->where('is_active', true)
             ->firstOrFail();

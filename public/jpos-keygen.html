@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JPOS Master License Generator - JaylaTech</title>
+    <link rel="icon" href="images/favicon.png" type="image/png">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+        body {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            color: #f8fafc;
+        }
+        .container {
+            background-color: #ffffff;
+            color: #0f172a;
+            width: 100%;
+            max-width: 480px;
+            border-radius: 20px;
+            padding: 32px 28px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 24px;
+        }
+        .badge-vendor {
+            display: inline-block;
+            background: #eff6ff;
+            color: #1d4ed8;
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 4px 12px;
+            border-radius: 9999px;
+            margin-bottom: 8px;
+            border: 1px solid #bfdbfe;
+        }
+        .title {
+            font-size: 22px;
+            font-weight: 900;
+            color: #0f172a;
+            letter-spacing: -0.02em;
+        }
+        .subtitle {
+            font-size: 13px;
+            color: #64748b;
+            margin-top: 4px;
+        }
+        .form-group {
+            margin-bottom: 18px;
+        }
+        .label {
+            display: block;
+            font-size: 12px;
+            font-weight: 700;
+            color: #334155;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+        .input-text {
+            width: 100%;
+            padding: 12px 14px;
+            border-radius: 12px;
+            border: 1.5px solid #cbd5e1;
+            font-size: 15px;
+            font-weight: 600;
+            color: #0f172a;
+            outline: none;
+            transition: all 0.2s;
+            background-color: #f8fafc;
+        }
+        .input-text:focus {
+            border-color: #2563eb;
+            background-color: #ffffff;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+        }
+        .input-hwid {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-weight: 700;
+            color: #1d4ed8;
+        }
+        .type-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .type-option {
+            border: 1.5px solid #cbd5e1;
+            border-radius: 12px;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 700;
+            color: #475569;
+            transition: all 0.15s;
+            background-color: #f8fafc;
+        }
+        .type-option.active {
+            border-color: #2563eb;
+            background-color: #eff6ff;
+            color: #1d4ed8;
+        }
+        .btn-generate {
+            width: 100%;
+            background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
+            color: #ffffff;
+            border: none;
+            padding: 14px;
+            border-radius: 14px;
+            font-size: 15px;
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+            transition: all 0.2s;
+            margin-top: 6px;
+        }
+        .btn-generate:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.45);
+        }
+        .btn-generate:active {
+            transform: translateY(1px);
+        }
+        .result-box {
+            display: none;
+            margin-top: 24px;
+            padding: 18px;
+            border-radius: 14px;
+            background: #f0fdf4;
+            border: 1.5px solid #86efac;
+            text-align: center;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .result-title {
+            font-size: 11px;
+            font-weight: 800;
+            color: #166534;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 6px;
+        }
+        .result-key {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 19px;
+            font-weight: 900;
+            color: #15803d;
+            letter-spacing: 0.05em;
+            padding: 10px;
+            background: #ffffff;
+            border-radius: 8px;
+            border: 1px dashed #4ade80;
+            margin-bottom: 12px;
+            user-select: all;
+        }
+        .btn-copy {
+            background-color: #16a34a;
+            color: #ffffff;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: background 0.15s;
+        }
+        .btn-copy:hover {
+            background-color: #15803d;
+        }
+        .footer-note {
+            margin-top: 20px;
+            font-size: 11px;
+            color: #94a3b8;
+            text-align: center;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <span class="badge-vendor">JaylaTech Vendor Portal</span>
+        <h1 class="title">JPOS License Generator</h1>
+        <p class="subtitle">Bekerja 100% Offline di HP & Laptop Anda</p>
+    </div>
+
+    <form id="keygenForm" onsubmit="generateLicense(event)">
+        <div class="form-group">
+            <label class="label">1. Hardware ID Klien</label>
+            <input type="text" id="hwidInput" class="input-text input-hwid" placeholder="Contoh: JPOS-7A2B-9C1D" required autofocus>
+        </div>
+
+        <div class="form-group">
+            <label class="label">2. Nama Toko (Opsional)</label>
+            <input type="text" id="storeNameInput" class="input-text" placeholder="Contoh: Toko Berkah Mandiri">
+        </div>
+
+        <div class="form-group">
+            <label class="label">3. Tipe Lisensi</label>
+            <div class="type-selector">
+                <div class="type-option active" id="optLifetime" onclick="selectType('lifetime')">
+                    Seumur Hidup (Full)
+                </div>
+                <div class="type-option" id="optTrial" onclick="selectType('trial')">
+                    Trial (30 Hari)
+                </div>
+            </div>
+            <input type="hidden" id="licenseType" value="lifetime">
+        </div>
+
+        <button type="submit" class="btn-generate">
+            🔑 Buat Kunci Aktivasi
+        </button>
+    </form>
+
+    <div class="result-box" id="resultBox">
+        <div class="result-title">Kunci Aktivasi Resmi Siap Dikirim:</div>
+        <div class="result-key" id="resultKey">ACT-XXXX-XXXX-XXXX-XXXX</div>
+        <button type="button" class="btn-copy" id="copyBtn" onclick="copyResult()">
+            📋 Salin Kunci Aktivasi
+        </button>
+    </div>
+
+    <p class="footer-note">
+        Simpan file HTML ini di HP Anda. Hanya Anda yang memiliki Master Secret Key untuk mengaktifkan aplikasi JPOS.
+    </p>
+</div>
+
+<script>
+    const VENDOR_SECRET = 'JPOS_JAYLATECH_SECURE_KEY_2026_X9#9z!';
+
+    function selectType(type) {
+        document.getElementById('licenseType').value = type;
+        document.getElementById('optLifetime').classList.toggle('active', type === 'lifetime');
+        document.getElementById('optTrial').classList.toggle('active', type === 'trial');
+    }
+
+    // Standard HMAC-SHA256 menggunakan Web Cryptography API bawaan browser
+    async function hmacSha256(keyStr, messageStr) {
+        const enc = new TextEncoder();
+        const keyData = enc.encode(keyStr);
+        const msgData = enc.encode(messageStr);
+
+        const cryptoKey = await window.crypto.subtle.importKey(
+            'raw',
+            keyData,
+            { name: 'HMAC', hash: { name: 'SHA-256' } },
+            false,
+            ['sign']
+        );
+
+        const signature = await window.crypto.subtle.sign('HMAC', cryptoKey, msgData);
+        const hashArray = Array.from(new Uint8Array(signature));
+        return hashArray.map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
+
+    async function generateLicense(e) {
+        e.preventDefault();
+        let hwid = document.getElementById('hwidInput').value.trim().toUpperCase();
+        const type = document.getElementById('licenseType').value;
+
+        if (!hwid.startsWith('JPOS-')) {
+            hwid = 'JPOS-' + hwid;
+        }
+
+        const payload = hwid + '|' + type;
+        const hex = await hmacSha256(VENDOR_SECRET, payload);
+        const sig = hex.substring(0, 16);
+
+        const key = 'ACT-' + sig.substring(0, 4) + '-' + sig.substring(4, 8) + '-' + sig.substring(8, 12) + '-' + sig.substring(12, 16);
+
+        document.getElementById('resultKey').innerText = key;
+        document.getElementById('resultBox').style.display = 'block';
+
+        const copyBtn = document.getElementById('copyBtn');
+        copyBtn.innerText = '📋 Salin Kunci Aktivasi';
+        copyBtn.style.backgroundColor = '#16a34a';
+    }
+
+    function copyResult() {
+        const key = document.getElementById('resultKey').innerText;
+        navigator.clipboard.writeText(key).then(() => {
+            const btn = document.getElementById('copyBtn');
+            btn.innerText = '✅ Berhasil Disalin!';
+            btn.style.backgroundColor = '#059669';
+        });
+    }
+</script>
+
+</body>
+</html>
