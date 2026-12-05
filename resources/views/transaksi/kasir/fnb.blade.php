@@ -918,6 +918,7 @@
 
         {{-- Kanan: Meja Dipilih & Meja Tertahan (Open Bill) --}}
         <div class="flex items-center gap-2 shrink-0">
+            @if(\App\Models\Setting::isFeatureEnabled('fnb_meja'))
             {{-- Tombol Nomor Meja Aktif --}}
             <button type="button" @click="showTableModal = true"
                     class="fnb-header-table-btn">
@@ -930,6 +931,7 @@
                 </div>
                 <svg class="w-3.5 h-3.5 text-white/90 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7" /></svg>
             </button>
+            @endif
 
             {{-- Tombol Buka Meja Tertahan / Open Bill --}}
             <a href="{{ route('kasir.tahan') }}"
@@ -945,6 +947,7 @@
                 @endif
             </a>
 
+            @if(\App\Models\Setting::isFeatureEnabled('fnb_meja'))
             {{-- Tombol Pesanan Meja / Waiting List (Self-Order) --}}
             <button type="button"
                     @click="$dispatch('jpos:buka-pesanan-meja')"
@@ -961,6 +964,17 @@
                     {{ $jumlahPesanan }}
                 </span>
                 @endif
+            </button>
+            @endif
+
+            {{-- Tombol Tutup Kasir & Sync Cloud --}}
+            <button type="button" @click="window.bukaModalSyncExit()"
+                    class="h-9 px-2.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-xs transition inline-flex items-center gap-1.5 shrink-0"
+                    title="Tutup / Keluar dari Kasir (Sinkronisasi Cloud)">
+                <svg class="w-4 h-4 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                </svg>
+                <span class="whitespace-nowrap hidden sm:inline">Tutup Kasir</span>
             </button>
         </div>
     </div>

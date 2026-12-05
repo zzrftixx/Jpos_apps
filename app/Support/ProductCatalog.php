@@ -7,7 +7,6 @@ use App\Models\RackSlot;
 use App\Models\Unit;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Katalog produk yang ditanam ke halaman Kasir & Retur sebagai JSON.
@@ -61,7 +60,7 @@ class ProductCatalog
      */
     public function forCart(): array
     {
-        [$fingerprint, $contextLayout, $fnbMode] = $this->fingerprintWithDisplay();
+        [$fingerprint, $contextLayout, $fnbMode, $promoEnabled] = $this->fingerprintWithDisplay();
         $store = $this->store();
         $cachedFingerprint = $store->get(self::CACHE_FINGERPRINT_KEY);
 
@@ -72,7 +71,7 @@ class ProductCatalog
             }
         }
 
-        $data = $this->build($contextLayout, $fnbMode);
+        $data = $this->build($contextLayout, $fnbMode, $promoEnabled);
         $store->put(self::CACHE_DATA_KEY, $data, self::TTL_SECONDS);
         $store->put(self::CACHE_FINGERPRINT_KEY, $fingerprint, self::TTL_SECONDS);
 
@@ -118,7 +117,7 @@ class ProductCatalog
         Cache::forget(self::CACHE_FINGERPRINT_KEY);
     }
 
-    private function build(string $contextLayout = 'modern', string $fnbMode = 'per_product'): array
+    private function build(string $contextLayout = 'modern', string $fnbMode = 'per_product', bool $promoEnabled = true): array
     {
         // Dibaca SEKALI lalu dilewatkan ke tiap produk. Tanpa ini, toCartArray() menembak
         // satu query per produk cuma untuk tahu apakah satuan dasarnya boleh dijual pecahan -
@@ -135,30 +134,33 @@ class ProductCatalog
             ])
             ->all();
 
-        $today = now()->toDateString();
-        $petaPromo = DB::table('promotion_items')
-            ->join('promotions', 'promotions.id', '=', 'promotion_items.promotion_id')
-            ->where('promotions.is_active', true)
-            ->where(function ($q) use ($today) {
-                $q->whereNull('promotions.start_date')->orWhereDate('promotions.start_date', '<=', $today);
-            })
-            ->where(function ($q) use ($today) {
-                $q->whereNull('promotions.end_date')->orWhereDate('promotions.end_date', '>=', $today);
-            })
-            ->select(
-                'promotion_items.product_id',
-                'promotion_items.promo_price',
-                'promotion_items.promo_barcode',
-                'promotions.name as promo_name'
-            )
-            ->get()
-            ->keyBy('product_id')
-            ->map(fn ($item) => [
-                'promo_price' => (float) $item->promo_price,
-                'promo_barcode' => (string) ($item->promo_barcode ?? ''),
-                'promo_name' => (string) ($item->promo_name ?? ''),
-            ])
-            ->all();
+        $petaPromo = [];
+        if ($promoEnabled) {
+            $today = now()->toDateString();
+            $petaPromo = DB::table('promotion_items')
+                ->join('promotions', 'promotions.id', '=', 'promotion_items.promotion_id')
+                ->where('promotions.is_active', true)
+                ->where(function ($q) use ($today) {
+                    $q->whereNull('promotions.start_date')->orWhereDate('promotions.start_date', '<=', $today);
+                })
+                ->where(function ($q) use ($today) {
+                    $q->whereNull('promotions.end_date')->orWhereDate('promotions.end_date', '>=', $today);
+                })
+                ->select(
+                    'promotion_items.product_id',
+                    'promotion_items.promo_price',
+                    'promotion_items.promo_barcode',
+                    'promotions.name as promo_name'
+                )
+                ->get()
+                ->keyBy('product_id')
+                ->map(fn ($item) => [
+                    'promo_price' => (float) $item->promo_price,
+                    'promo_barcode' => (string) ($item->promo_barcode ?? ''),
+                    'promo_name' => (string) ($item->promo_name ?? ''),
+                ])
+                ->all();
+        }
 
         return Product::with(['units.unit', 'category'])
             ->where('is_active', true)
@@ -204,10 +206,17 @@ class ProductCatalog
             ->selectRaw("COUNT(*) as jumlah, COALESCE(MAX(updated_at), '') as terbaru")
             ->first();
 
-        $displayRaw = (string) (DB::table('settings')->where('key', 'kasir_display')->value('value') ?? '');
+        $settingsRaw = DB::table('settings')
+            ->whereIn('key', ['kasir_display', 'fitur_aktif'])
+            ->pluck('value', 'key');
+        $displayRaw = (string) ($settingsRaw['kasir_display'] ?? '');
         $display = $displayRaw !== '' ? (json_decode($displayRaw, true) ?? []) : [];
         $contextLayout = is_array($display) ? (string) ($display['layout'] ?? 'modern') : 'modern';
         $fnbMode = is_array($display) ? (string) ($display['fnb_stock_mode'] ?? 'per_product') : 'per_product';
+
+        $fiturRaw = (string) ($settingsRaw['fitur_aktif'] ?? '');
+        $fitur = $fiturRaw !== '' ? (json_decode($fiturRaw, true) ?? []) : [];
+        $promoEnabled = is_array($fitur) && array_key_exists('promo', $fitur) ? (bool) $fitur['promo'] : true;
 
         $fingerprint = md5(implode('|', [
             $products->jumlah ?? 0,
@@ -221,9 +230,10 @@ class ProductCatalog
             $rak->terbaru ?? '',
             $contextLayout,
             $fnbMode,
+            $promoEnabled ? 'promo1' : 'promo0',
             now()->toDateString(),
         ]));
 
-        return [$fingerprint, $contextLayout, $fnbMode];
+        return [$fingerprint, $contextLayout, $fnbMode, $promoEnabled];
     }
 }

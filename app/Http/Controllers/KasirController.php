@@ -194,7 +194,7 @@ class KasirController extends Controller
         }
 
         // 0. Barcode khusus PROMO RAK
-        if (\Illuminate\Support\Facades\Schema::hasTable('promotion_items')) {
+        if (Setting::isFeatureEnabled('promo') && \Illuminate\Support\Facades\Schema::hasTable('promotion_items')) {
             $today = now()->toDateString();
             $promoItem = \App\Models\PromotionItem::with('product')
                 ->where('promo_barcode', $kode)
@@ -313,6 +313,9 @@ class KasirController extends Controller
         // membedakan cuma niatnya, dan niat itu disimpan di kolomnya sendiri supaya
         // seluruh pembukuan yang sudah benar tidak perlu disentuh. Lihat migrasi 000340.
         $isParked = $request->boolean('is_parked');
+        if ($request->boolean('is_waiting_list') && !$isParked && !Setting::isFeatureEnabled('waiting_list')) {
+            abort(403, 'Fitur Pesanan / Waiting List sedang dinonaktifkan.');
+        }
         $isWaitingList = $isParked || $request->boolean('is_waiting_list');
         $kasirLayout = $request->input('layout') ?? ($request->filled('table_no') ? 'fnb' : Setting::kasirLayout());
 
@@ -625,7 +628,22 @@ class KasirController extends Controller
         $orders = Sale::with(['items', 'customer', 'cashier', 'payments'])
             ->where('order_status', $status)
             ->whereNull('parked_at')
-            ->when($request->q, fn($q) => $q->where('invoice_no', 'like', "%{$request->q}%"))
+            ->when($request->filled('q'), function ($query) use ($request) {
+                $q = trim((string) $request->q);
+                $query->where(function ($sub) use ($q) {
+                    $sub->where('invoice_no', 'like', "%{$q}%")
+                        ->orWhere('table_no', 'like', "%{$q}%")
+                        ->orWhere('note', 'like', "%{$q}%")
+                        ->orWhereHas('customer', function ($cq) use ($q) {
+                            $cq->where('name', 'like', "%{$q}%")
+                               ->orWhere('phone', 'like', "%{$q}%");
+                        });
+
+                    if (in_array(strtolower($q), ['umum', 'pelanggan umum', 'tamu'], true)) {
+                        $sub->orWhereNull('customer_id');
+                    }
+                });
+            })
             ->when($metode, fn($q) => $q->whereHas('payments', fn($p) => $p->where('method', $metode)))
             ->orderByDesc('created_at')
             ->paginate(15)
@@ -1189,5 +1207,72 @@ class KasirController extends Controller
         return response()
             ->view('transaksi.kasir.kitchen-receipt', compact('sale', 'storeProfile', 'printerStruk', 'lebarCetak'))
             ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    }
+
+    /**
+     * Sinkronisasi database ke Google Drive Pusat JPOS (dipicu dari tombol keluar / modal kasir).
+     */
+    public function syncCloudBackup(Request $request)
+    {
+        try {
+            $res = \App\Support\GoogleDriveService::uploadBackup('exit');
+
+            return response()->json([
+                'success' => $res['success'],
+                'message' => $res['message'],
+                'file_name' => $res['file_name'],
+                'size_kb' => $res['size_kb'],
+                'drive_uploaded' => $res['drive_uploaded'],
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal sinkronisasi: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Sinyal keepalive saat jendela browser kasir disilang / ditutup langsung.
+     */
+    public function syncOnExit(Request $request)
+    {
+        if (!\App\Support\GoogleDriveService::isCloudConfigured()) {
+            return response('skipped');
+        }
+
+        try {
+            \App\Support\GoogleDriveService::uploadBackup('exit');
+            return response('ok');
+        } catch (\Throwable) {
+            return response('error', 500);
+        }
+    }
+
+    /**
+     * Pemeriksaan berkala jadwal auto-backup SQLite ke Google Drive (dipanggil tiap ~1 menit).
+     */
+    public function autoBackupTick()
+    {
+        $marker = storage_path('framework/jpos-autobackup-check');
+        $nowTs = time();
+        $lastCheck = is_file($marker) ? (int) @filemtime($marker) : 0;
+
+        if ($lastCheck > 0 && ($nowTs - $lastCheck) < 45) {
+            return response()->json(['checked' => false, 'reason' => 'throttled']);
+        }
+
+        if (!is_dir(dirname($marker))) {
+            @mkdir(dirname($marker), 0755, true);
+        }
+        @file_put_contents($marker, (string) $nowTs);
+
+        $result = \App\Support\GoogleDriveService::runScheduledBackupIfDue();
+
+        return response()->json([
+            'checked' => true,
+            'executed' => $result !== null,
+            'result' => $result,
+        ]);
     }
 }

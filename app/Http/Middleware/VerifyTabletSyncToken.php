@@ -62,6 +62,13 @@ class VerifyTabletSyncToken
             ], 403);
         }
 
+        if (! \App\Support\LicenseManager::isActivated()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Aplikasi JPOS pada server utama belum diaktivasi untuk perangkat ini.',
+            ], 403);
+        }
+
         return $next($request);
     }
 }

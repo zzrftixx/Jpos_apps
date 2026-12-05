@@ -1,17 +1,27 @@
 @php
     $laporanTabs = [
         'laporan.penjualan' => 'Penjualan',
-        'laporan.shift' => 'Transaksi per Shift',
+    ];
+    if (\App\Models\Setting::isFeatureEnabled('shift_kasir')) {
+        $laporanTabs['laporan.shift'] = 'Transaksi per Shift';
+    }
+    $laporanTabs += [
         'laporan.omset' => 'Omset',
         'laporan.laba' => 'Keuangan Laba',
         'laporan.neraca' => 'Neraca',
-        'laporan.per-pelanggan' => 'Penjualan per Pelanggan',
+    ];
+    if (\App\Models\Setting::isFeatureEnabled('pelanggan')) {
+        $laporanTabs['laporan.per-pelanggan'] = 'Penjualan per Pelanggan';
+    }
+    $laporanTabs += [
         'laporan.stok' => 'Stok Barang',
         'laporan.stok-opname' => 'Cek Stok Opname',
         'laporan.mutasi-stok' => 'Rekap Mutasi Stok',
-        'laporan.rekap-pembelian' => 'Rekap Pembelian Barang',
-        'laporan.terlaris' => 'Produk Terlaris',
     ];
+    if (\App\Models\Setting::isFeatureEnabled('pembelian')) {
+        $laporanTabs['laporan.rekap-pembelian'] = 'Rekap Pembelian Barang';
+    }
+    $laporanTabs['laporan.terlaris'] = 'Produk Terlaris';
 @endphp
 <div class="flex flex-wrap gap-1 mb-4 border-b border-slate-200">
     @foreach($laporanTabs as $tabRoute => $label)

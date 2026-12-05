@@ -405,10 +405,10 @@ function notifikasiPesananMeja() {
             });
 
             // Tunda polling awal agar HTML & aset utama halaman selesai dimuat lebih dulu di LAN.
-            // Di halaman Kasir polling lebih responsif (2.5 dtk); di modul lain cukup 8 detik.
+            // Di halaman Kasir tunda 3.5 detik awal, lalu polling setiap 5 detik agar port 8000 tidak tersedot.
             const isKasirPage = @json(request()->routeIs('kasir.*'));
-            const initialDelay = isKasirPage ? 600 : 1800;
-            const pollInterval = isKasirPage ? 2500 : 8000;
+            const initialDelay = isKasirPage ? 3500 : 3500;
+            const pollInterval = isKasirPage ? 5000 : 10000;
 
             setTimeout(() => this.pollOrders(true), initialDelay);
 

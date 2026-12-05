@@ -10,25 +10,56 @@ class Setting extends Model
 
     /** Cache in-memory per siklus permintaan (request) untuk mencegah N+1 pembacaan settings (B1). */
     protected static array $memo = [];
+    protected static bool $allLoaded = false;
     private const MISSING = '__SETTING_MISSING__';
+
+    /**
+     * Memuat seluruh baris pengaturan sekali saja per request agar pemanggilan berulang
+     * (profil toko, lisensi, fitur aktif, shift, pajak) tidak memicu N+1 query (B1).
+     */
+    public static function preloadAll(): void
+    {
+        if (self::$allLoaded) {
+            return;
+        }
+
+        try {
+            $rows = self::all();
+        } catch (\Throwable) {
+            // Tabel settings belum tersedia (mis. saat instalasi awal sebelum migrasi).
+            return;
+        }
+
+        foreach ($rows as $row) {
+            $decoded = json_decode($row->value, true);
+            self::$memo[$row->key] = (json_last_error() === JSON_ERROR_NONE ? $decoded : $row->value);
+        }
+
+        self::$allLoaded = true;
+    }
 
     public static function preload(array $keys): void
     {
-        $rows = self::whereIn('key', $keys)->get()->keyBy('key');
-        foreach ($keys as $k) {
-            if (isset($rows[$k])) {
-                $decoded = json_decode($rows[$k]->value, true);
-                self::$memo[$k] = (json_last_error() === JSON_ERROR_NONE ? $decoded : $rows[$k]->value);
-            } else {
-                self::$memo[$k] = self::MISSING;
-            }
-        }
+        self::preloadAll();
     }
 
     public static function get(string $key, $default = null)
     {
+        if ($key === 'tax' && !self::isFeatureEnabled('pajak')) {
+            return ['enabled' => false, 'name' => 'PPN', 'percent' => 0, 'include_in_price' => false];
+        }
+
+        if (!self::$allLoaded) {
+            self::preloadAll();
+        }
+
         if (array_key_exists($key, self::$memo)) {
             return self::$memo[$key] === self::MISSING ? $default : self::$memo[$key];
+        }
+
+        if (self::$allLoaded) {
+            self::$memo[$key] = self::MISSING;
+            return $default;
         }
 
         $row = self::where('key', $key)->first();
@@ -51,11 +82,13 @@ class Setting extends Model
     public static function flushMemo(): void
     {
         self::$memo = [];
+        self::$allLoaded = false;
     }
 
     public static function forget(string $key): void
     {
         unset(self::$memo[$key]);
+        self::$allLoaded = false;
     }
 
     /**
@@ -84,6 +117,9 @@ class Setting extends Model
     {
         $setting = self::get('kasir_display', ['layout' => 'modern', 'default_view' => 'gambar']);
         $layout = $setting['layout'] ?? 'modern';
+        if ($layout === 'fnb' && !self::isFeatureEnabled('fnb_meja')) {
+            return 'modern';
+        }
 
         return in_array($layout, ['modern', 'klasik', 'fnb'], true) ? $layout : 'modern';
     }
@@ -128,6 +164,117 @@ class Setting extends Model
         return in_array($mode, ['sederhana', 'lengkap']) ? $mode : 'sederhana';
     }
 
+    public const DAFTAR_FITUR = [
+        'fnb_meja' => [
+            'kategori' => 'F&B & Restoran',
+            'label' => 'Sistem Meja & Barcode Meja (Resto/Cafe)',
+            'deskripsi' => 'Nomor meja makan, scan QR pemesanan mandiri oleh pelanggan dari meja, dan open-bill kasir.',
+            'icon' => '🍽️',
+            'default' => true,
+        ],
+        'shift_kasir' => [
+            'kategori' => 'Kasir & Transaksi',
+            'label' => 'Shift Kasir & Kontrol Modal Laci',
+            'deskripsi' => 'Pencatatan kas modal awal receh, serah terima shift, dan cetak Z-Report saat pergantian kasir.',
+            'icon' => '⏱️',
+            'default' => true,
+        ],
+        'waiting_list' => [
+            'kategori' => 'Kasir & Transaksi',
+            'label' => 'Pesanan / Waiting List & Uang Muka (DP)',
+            'deskripsi' => 'Pencatatan pesanan inden, pre-order, titip DP, dan pelunasan saat barang diambil.',
+            'icon' => '📋',
+            'default' => true,
+        ],
+        'retur' => [
+            'kategori' => 'Kasir & Transaksi',
+            'label' => 'Retur Penjualan Produk',
+            'deskripsi' => 'Form pengembalian barang cacat/tukar barang dan pengembalian uang (refund) ke pelanggan.',
+            'icon' => '🔄',
+            'default' => true,
+        ],
+        'promo' => [
+            'kategori' => 'Promosi & Loyalitas',
+            'label' => 'Promo Produk & Diskon Bertingkat',
+            'deskripsi' => 'Diskon khusus periode tanggal, promo tebus murah, diskon grosir, dan cetak barcode promo.',
+            'icon' => '🏷️',
+            'default' => true,
+        ],
+        'poin_loyalitas' => [
+            'kategori' => 'Promosi & Loyalitas',
+            'label' => 'Poin & Loyalitas Pelanggan (Voucher)',
+            'deskripsi' => 'Sistem perolehan poin setiap nominal belanja tertentu dan penukaran voucher potongan belanja.',
+            'icon' => '⭐',
+            'default' => true,
+        ],
+        'pembelian' => [
+            'kategori' => 'Inventori & Pengadaan',
+            'label' => 'Pembelian & Hutang Supplier (Restock)',
+            'deskripsi' => 'Pencatatan faktur barang masuk dari supplier, kontrol jatuh tempo hutang, dan kartu stok masuk.',
+            'icon' => '🚚',
+            'default' => true,
+        ],
+        'cetak_barcode' => [
+            'kategori' => 'Inventori & Pengadaan',
+            'label' => 'Cetak Barcode & Label Rak',
+            'deskripsi' => 'Generator cetak stiker barcode produk ke printer label thermal atau lembaran kertas stiker.',
+            'icon' => '🏷️',
+            'default' => true,
+        ],
+        'planogram' => [
+            'kategori' => 'Inventori & Pengadaan',
+            'label' => 'Planogram (Peta / Denah Rak Toko)',
+            'deskripsi' => 'Pemetaan visual lorong dan posisi nomor rak barang di dalam toko.',
+            'icon' => '📊',
+            'default' => true,
+        ],
+        'kas' => [
+            'kategori' => 'Keuangan & Master',
+            'label' => 'Buku Kas Masuk / Keluar (Biaya Operasional)',
+            'deskripsi' => 'Pencatatan kas kecil toko untuk operasional (listrik, air, gaji, kebersihan, konsumsi).',
+            'icon' => '💵',
+            'default' => true,
+        ],
+        'pelanggan' => [
+            'kategori' => 'Keuangan & Master',
+            'label' => 'Manajemen Data Pelanggan / Member',
+            'deskripsi' => 'Database kontak pelanggan, nomor WhatsApp, alamat, dan riwayat belanja per pelanggan.',
+            'icon' => '👥',
+            'default' => true,
+        ],
+        'pajak' => [
+            'kategori' => 'Keuangan & Master',
+            'label' => 'Pajak (PPN Toko)',
+            'deskripsi' => 'Penambahan persentase PPN otomatis pada total struk kasir.',
+            'icon' => '🏛️',
+            'default' => true,
+        ],
+    ];
+
+    /**
+     * Membaca status aktif seluruh fitur aplikasi.
+     */
+    public static function fiturAktif(): array
+    {
+        $saved = self::get('fitur_aktif', []);
+        $result = [];
+        foreach (self::DAFTAR_FITUR as $key => $info) {
+            $result[$key] = (is_array($saved) && array_key_exists($key, $saved))
+                ? (bool) $saved[$key]
+                : (bool) $info['default'];
+        }
+        return $result;
+    }
+
+    /**
+     * Memeriksa apakah suatu fitur tertentu aktif di toko ini.
+     */
+    public static function isFeatureEnabled(string $feature): bool
+    {
+        $fitur = self::fiturAktif();
+        return (bool) ($fitur[$feature] ?? true);
+    }
+
     /**
      * Pengaturan fitur Shift Kasir (aktif / nonaktif, kas laci, waktu shift, dan aturan operasional).
      */
@@ -145,14 +292,19 @@ class Setting extends Model
             'time_mode' => 'auto', // 'auto' atau 'manual'
         ];
         $setting = self::get('shift_kasir', $default);
-        if (!is_array($setting)) {
-            return $default;
+        $merged = is_array($setting) ? array_merge($default, $setting) : $default;
+        if (!self::isFeatureEnabled('shift_kasir')) {
+            $merged['enabled'] = false;
+            $merged['require_shift_for_sales'] = false;
         }
-        return array_merge($default, $setting);
+        return $merged;
     }
 
     public static function shiftKasirEnabled(): bool
     {
+        if (!self::isFeatureEnabled('shift_kasir')) {
+            return false;
+        }
         return (bool) (self::shiftKasir()['enabled'] ?? true);
     }
 
@@ -161,6 +313,9 @@ class Setting extends Model
      */
     public static function cashDrawerEnabled(): bool
     {
+        if (!self::isFeatureEnabled('shift_kasir')) {
+            return false;
+        }
         return (self::shiftKasir()['starting_cash_mode'] ?? 'fixed') !== 'disabled';
     }
 
@@ -187,6 +342,15 @@ class Setting extends Model
      */
     public static function poinLoyalitas(): array
     {
+        if (!self::isFeatureEnabled('poin_loyalitas')) {
+            return [
+                'enabled' => false,
+                'belanja_per_poin' => 10000,
+                'target_poin' => 50,
+                'nilai_voucher' => 25000,
+            ];
+        }
+
         $setting = self::get('poin_loyalitas', []);
 
         return [

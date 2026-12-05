@@ -2,7 +2,7 @@
 @section('title', 'Dashboard')
 
 @section('content')
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+<div class="grid grid-cols-1 sm:grid-cols-2 {{ \App\Models\Setting::isFeatureEnabled('waiting_list') ? 'lg:grid-cols-5' : 'lg:grid-cols-4' }} gap-4 mb-6">
     <div class="card p-5">
         <div class="text-sm text-slate-500">Penjualan Hari Ini</div>
         <div class="text-2xl font-bold mt-1">Rp {{ number_format($todayRevenue, 0, ',', '.') }}</div>
@@ -21,12 +21,14 @@
         <div class="text-2xl font-bold mt-1 {{ $lowStockCount > 0 ? 'text-red-600' : '' }}">{{ $lowStockCount }}</div>
         <a href="{{ route('laporan.stok', ['low_stock' => 1]) }}" class="text-xs text-blue-600 hover:underline">Lihat detail &rarr;</a>
     </div>
+    @if(\App\Models\Setting::isFeatureEnabled('waiting_list'))
     <div class="card p-5">
         <div class="text-sm text-slate-500">Pesanan Menunggu DP</div>
         <div class="text-2xl font-bold mt-1 {{ $waitingCount > 0 ? 'text-amber-600' : '' }}">{{ $waitingCount }}</div>
         <div class="text-xs text-slate-400 mt-1">Sisa tagihan: Rp {{ number_format($waitingOutstanding, 0, ',', '.') }}</div>
         <a href="{{ route('kasir.waiting-list') }}" class="text-xs text-blue-600 hover:underline">Lihat semua &rarr;</a>
     </div>
+    @endif
 </div>
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">

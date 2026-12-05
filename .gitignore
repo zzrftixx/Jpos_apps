@@ -116,6 +116,9 @@ Homestead.yaml
 # bukan sumber kode.
 /storage/framework/jpos-detak
 /storage/framework/jpos-tutup
+/storage/framework/jpos-autobackup-check
+/storage/framework/jpos-autobackup.lock
+/storage/framework/jpos-hwid.cache
 
 # Cache & konfigurasi editor
 .phpactor.json

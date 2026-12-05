@@ -130,6 +130,10 @@ trait ResolvesUnitPricing
      */
     protected function getActivePromoPrice(int $productId): ?float
     {
+        if (!\App\Models\Setting::isFeatureEnabled('promo')) {
+            return null;
+        }
+
         if ($this->petaHargaPromoAktif === null) {
             $today = now()->toDateString();
 

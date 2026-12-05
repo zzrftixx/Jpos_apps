@@ -41,8 +41,8 @@ class MediaController extends Controller
         $response = response()->file($fullPath, [
             'Content-Type' => $mime,
             // Gambar produk memakai nama file acak 40 karakter, jadi isinya tidak pernah
-            // berubah untuk URL yang sama dan aman di-cache lama oleh browser.
-            'Cache-Control' => 'public, max-age=604800',
+            // berubah untuk URL yang sama dan aman di-cache lama oleh browser (immutable).
+            'Cache-Control' => 'public, max-age=604800, immutable',
         ]);
         $response->setEtag($etag);
         $response->isNotModified(request());
@@ -88,7 +88,10 @@ class MediaController extends Controller
         $noImage = public_path('images/no-image.svg');
 
         if (is_file($noImage)) {
-            return response()->file($noImage, ['Content-Type' => 'image/svg+xml']);
+            return response()->file($noImage, [
+                'Content-Type' => 'image/svg+xml',
+                'Cache-Control' => 'public, max-age=604800, immutable',
+            ]);
         }
 
         abort(404);

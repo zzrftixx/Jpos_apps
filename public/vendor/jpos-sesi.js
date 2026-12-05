@@ -86,23 +86,96 @@
         }
     });
 
+    // Pemeriksaan jadwal Auto Backup SQLite ke Google Drive (hanya saat pengguna login)
+    var urlAutoBackup = '/jpos-auto-backup';
+    function isLoggedInSession() {
+        return !!document.querySelector('meta[name="jpos-auth"]');
+    }
+    function cekAutoBackup() {
+        try {
+            if (!isLoggedInSession()) {
+                return;
+            }
+            if (!isLocalClient && document.hidden) {
+                return;
+            }
+            var csrf = metaContent('csrf-token');
+            fetch(urlAutoBackup, {
+                method: 'POST',
+                cache: 'no-store',
+                credentials: 'same-origin',
+                headers: {
+                    'X-CSRF-TOKEN': csrf,
+                    'Accept': 'application/json',
+                },
+            }).catch(function () {});
+        } catch (e) {}
+    }
+    setTimeout(cekAutoBackup, isLocalClient ? 3000 : 8000);
+    setInterval(cekAutoBackup, 60000);
+
+    var urlSyncExit = '/jpos-sync-on-exit';
+    var syncExitSent = false;
+    function syncOnExit() {
+        if (syncExitSent || !isLoggedInSession()) {
+            return;
+        }
+        var isKasir = (window.location && window.location.pathname && window.location.pathname.indexOf('/kasir') !== -1) ||
+                      !!document.querySelector('meta[name="jpos-is-kasir"]');
+        if (!isKasir || window.jposBypassBeforeUnload) {
+            return;
+        }
+        syncExitSent = true;
+        try {
+            var csrf = metaContent('csrf-token');
+            if (navigator.sendBeacon && typeof FormData !== 'undefined') {
+                var fd = new FormData();
+                fd.append('_token', csrf);
+                navigator.sendBeacon(urlSyncExit, fd);
+            } else {
+                fetch(urlSyncExit, {
+                    method: 'POST',
+                    keepalive: true,
+                    credentials: 'same-origin',
+                    headers: { 'X-CSRF-TOKEN': csrf },
+                }).catch(function () {});
+            }
+        } catch (e) {}
+    }
+
+    // Tandai navigasi internal (klik link/tombol/form) agar perpindahan halaman tidak dianggap menutup kasir
+    window.jposBypassBeforeUnload = false;
+    document.addEventListener('click', function (e) {
+        var link = e.target && e.target.closest ? e.target.closest('a, button, form') : null;
+        if (link) {
+            window.jposBypassBeforeUnload = true;
+            setTimeout(function () {
+                window.jposBypassBeforeUnload = false;
+            }, 3000);
+        }
+    }, true);
+
     // pagehide menangani menutup jendela, refresh, dan berpindah halaman sekaligus, dan
     // tetap terpicu di halaman yang masuk cache maju-mundur - tidak seperti unload.
-    window.addEventListener('pagehide', pamit);
-
-    // Jaring pengaman untuk browser yang tidak memicu pagehide saat proses ditutup.
-    window.addEventListener('beforeunload', pamit);
-
-    // Halaman dipulihkan dari cache maju-mundur: sinyal tutup tadi harus dibatalkan.
-    window.addEventListener('pageshow', function (event) {
-        if (event.persisted) {
-            detak();
+    window.addEventListener('pagehide', function (event) {
+        pamit();
+        syncOnExit();
+        if (!event.persisted && pengatur) {
+            clearInterval(pengatur);
         }
     });
 
-    window.addEventListener('unload', function () {
-        if (pengatur) {
-            clearInterval(pengatur);
+    // Jaring pengaman untuk browser yang tidak memicu pagehide saat proses ditutup
+    // (tanpa dialog blokir native agar kasir tetap bebas me-refresh halaman).
+    window.addEventListener('beforeunload', function () {
+        pamit();
+    });
+
+    // Halaman dipulihkan dari cache maju-mundur: sinyal tutup tadi harus dibatalkan.
+    window.addEventListener('pageshow', function (event) {
+        syncExitSent = false;
+        if (event.persisted) {
+            detak();
         }
     });
 })();
